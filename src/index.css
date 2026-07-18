@@ -1,0 +1,142 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  SpeakUp design tokens.
+  Dark is the product default (see art direction); light is a full peer theme,
+  not an inversion — surfaces re-tone rather than flip.
+*/
+@layer base {
+  :root {
+    --bg: 9 10 16;
+    --surface: 18 20 28;
+    --elevated: 24 27 37;
+    --overlay: 0 0 0;
+    --line: 38 42 56;
+    --line-strong: 58 64 82;
+
+    --fg: 237 239 245;
+    --fg-muted: 160 166 184;
+    /* Tuned to clear 4.5:1 on --elevated at 12px, the smallest size it is used
+       at. Anything dimmer failed WCAG AA on the metadata lines. */
+    --fg-subtle: 129 135 153;
+
+    /* Lifted from #4F46E5 for dark-surface contrast (color-dark-mode). */
+    --primary: 129 132 246;
+    --primary-hover: 150 152 250;
+    --on-primary: 12 12 24;
+
+    --mastery: 52 199 123;
+    --warn: 233 178 74;
+    --danger: 244 113 116;
+    --info: 106 178 240;
+  }
+
+  :root[data-theme='light'] {
+    --bg: 247 248 251;
+    --surface: 255 255 255;
+    --elevated: 255 255 255;
+    --overlay: 20 22 32;
+    --line: 226 230 240;
+    --line-strong: 200 206 222;
+
+    --fg: 24 26 38;
+    --fg-muted: 92 99 120;
+    /* Same 4.5:1 target as dark — light mode was the worse offender at 3.49:1. */
+    --fg-subtle: 104 111 132;
+
+    --primary: 79 70 229;
+    --primary-hover: 67 58 210;
+    --on-primary: 255 255 255;
+
+    --mastery: 22 128 78;
+    --warn: 168 110 12;
+    --danger: 198 40 52;
+    --info: 26 106 176;
+  }
+
+  * {
+    @apply border-line;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans text-body antialiased;
+    /* dvh avoids the iOS 100vh gap (viewport-units). */
+    min-height: 100dvh;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display font-semibold text-fg;
+  }
+
+  /* Never remove focus rings — restyle them (focus-states). */
+  :focus-visible {
+    outline: 2px solid rgb(var(--primary));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: rgb(var(--primary) / 0.35);
+  }
+
+  /* Tabular figures for timers, scores, and score columns (number-tabular). */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--line-strong));
+    border-radius: 999px;
+    border: 3px solid rgb(var(--bg));
+  }
+}
+
+@layer components {
+  /* Ambient field behind the app shell — static gradient, not an animation. */
+  .ambient-field {
+    background:
+      radial-gradient(60rem 40rem at 15% -10%, rgb(var(--primary) / 0.16), transparent 60%),
+      radial-gradient(45rem 35rem at 95% 5%, rgb(var(--mastery) / 0.1), transparent 55%);
+  }
+
+  .hairline {
+    @apply border border-line;
+  }
+}
+
+@layer utilities {
+  /*
+    Global reduced-motion honor. Framer Motion reads this via useReducedMotion too,
+    but this catches CSS transitions and anything not routed through it.
+  */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
