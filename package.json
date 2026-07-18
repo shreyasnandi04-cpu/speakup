@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview --base /speakup/"
   },
   "dependencies": {
     "framer-motion": "^12.42.2",
