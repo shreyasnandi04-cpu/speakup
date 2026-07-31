@@ -1,14 +1,18 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
-import { ArrowRightIcon, ClockIcon, GameIcon, GraphIcon, MicIcon, SpeakerIcon } from '../components/ui/Icons';
+import { ArrowRightIcon, ClockIcon, GameIcon, GraphIcon, KeyboardIcon, LettersIcon, MicIcon, SpeakerIcon } from '../components/ui/Icons';
 import { duration, ease, riseIn, staggerParent, staticVariants } from '../design/motion';
+import { ArticleDrill, articleNouns } from '../games/ArticleDrill';
 import { ListeningDrill } from '../games/ListeningDrill';
 import { SentenceBuilder } from '../games/SentenceBuilder';
 import { SpeedRound } from '../games/SpeedRound';
+import { TypeIt } from '../games/TypeIt';
 import { WordMatch } from '../games/WordMatch';
 import { cn } from '../lib/cn';
+import { useStore, useTaughtVocab } from '../store';
 
 type GameDef = {
   id: string;
@@ -29,6 +33,24 @@ const GAMES: GameDef[] = [
     minutes: '2 min',
     Icon: GameIcon,
     tone: 'primary',
+  },
+  {
+    id: 'type',
+    title: 'Type it',
+    blurb: 'We show the meaning — you write the word from memory. The stickiest drill of all.',
+    trains: 'Active recall',
+    minutes: '3 min',
+    Icon: KeyboardIcon,
+    tone: 'primary',
+  },
+  {
+    id: 'articles',
+    title: 'der · die · das',
+    blurb: 'Gender sprint: pick the right article, hear the word, fix the ones you keep missing.',
+    trains: 'German articles',
+    minutes: '2 min',
+    Icon: LettersIcon,
+    tone: 'warn',
   },
   {
     id: 'build',
@@ -81,6 +103,14 @@ export function GamesHub() {
   const reduced = useReducedMotion();
   const exit = () => navigate('/app/play');
 
+  // The article drill only makes sense where nouns carry der/die/das (German).
+  const targetLang = useStore((s) => s.profile.targetLang);
+  const taught = useTaughtVocab(targetLang);
+  const visibleGames = useMemo(() => {
+    const hasArticles = articleNouns(taught).length >= 4;
+    return GAMES.filter((g) => g.id !== 'articles' || hasArticles);
+  }, [taught]);
+
   return (
     <AnimatePresence mode="wait">
       {gameId ? (
@@ -92,6 +122,8 @@ export function GamesHub() {
           transition={reduced ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
         >
           {gameId === 'match' && <WordMatch onExit={exit} />}
+          {gameId === 'type' && <TypeIt onExit={exit} />}
+          {gameId === 'articles' && <ArticleDrill onExit={exit} />}
           {gameId === 'build' && <SentenceBuilder onExit={exit} />}
           {gameId === 'listen' && <ListeningDrill onExit={exit} />}
           {gameId === 'speed' && <SpeedRound onExit={exit} />}
@@ -105,7 +137,7 @@ export function GamesHub() {
           transition={reduced ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
         >
         <motion.div
-          variants={staggerParent(GAMES.length)}
+          variants={staggerParent(visibleGames.length)}
           initial="hidden"
           animate="show"
           className="flex flex-col gap-5"
@@ -119,7 +151,7 @@ export function GamesHub() {
           </motion.div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {GAMES.map((game) => {
+            {visibleGames.map((game) => {
               const { Icon } = game;
               return (
                 <motion.button

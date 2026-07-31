@@ -33,6 +33,22 @@ function Svg({
   );
 }
 
+export const KeyboardIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+  </Svg>
+);
+
+export const LettersIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 16 6.5 7l3.5 9" />
+    <path d="M4 13h5" />
+    <path d="M14 16v-4.5a2.5 2.5 0 0 1 5 0V16" />
+    <path d="M14 13.5h5" />
+  </Svg>
+);
+
 export const HomeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3 10.5 12 3l9 7.5" />

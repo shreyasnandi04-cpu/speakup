@@ -9,6 +9,7 @@ import type { Skill, VocabItem, SentenceItem } from './content';
  */
 
 export const DE_SKILLS: Skill[] = [
+  // ── Practical vocabulary units (each ≈ one level) ──
   { id: 'de.u1', lang: 'de', label: 'Greetings & courtesy', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u2', lang: 'de', label: 'People & introductions', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u3', lang: 'de', label: 'Numbers & time', cefr: 'A1', kind: 'vocab' },
@@ -17,6 +18,13 @@ export const DE_SKILLS: Skill[] = [
   { id: 'de.u6', lang: 'de', label: 'Getting around', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u7', lang: 'de', label: 'Home & everyday objects', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u8', lang: 'de', label: 'Feelings & states', cefr: 'A2', kind: 'vocab' },
+  { id: 'de.u13', lang: 'de', label: 'Days, months & telling time', cefr: 'A1', kind: 'vocab' },
+  { id: 'de.u14', lang: 'de', label: 'Weather & seasons', cefr: 'A1', kind: 'vocab' },
+  { id: 'de.u15', lang: 'de', label: 'Shopping, colours & clothes', cefr: 'A2', kind: 'vocab' },
+  { id: 'de.u16', lang: 'de', label: 'Work & daily routine', cefr: 'A2', kind: 'vocab' },
+  { id: 'de.u17', lang: 'de', label: 'Body & health', cefr: 'A2', kind: 'vocab' },
+  { id: 'de.u18', lang: 'de', label: 'Everyday verbs', cefr: 'A2', kind: 'vocab' },
+  // ── Grammar & pronunciation (taught with sentences, sit at the top floors) ──
   { id: 'de.u9', lang: 'de', label: 'Accusative & articles', cefr: 'A2', kind: 'grammar' },
   { id: 'de.u10', lang: 'de', label: 'Verb-second word order', cefr: 'A2', kind: 'grammar' },
   { id: 'de.u11', lang: 'de', label: 'Perfect tense', cefr: 'B1', kind: 'grammar' },
@@ -139,6 +147,90 @@ export const DE_VOCAB: VocabItem[] = [
   v('de8.9', 'de.u8', 'mir ist kalt', "I'm cold", 'miːɐ̯ ɪst kalt', ['k', 'a', 'l', 't']),
   v('de8.10', 'de.u8', 'mir ist warm', "I'm warm", 'miːɐ̯ ɪst vaʁm', ['v', 'a', 'ʁ', 'm']),
 
+  // ── Unit 13: Days, months & telling time ──
+  v('de13.1', 'de.u13', 'Montag', 'Monday', 'ˈmoːntaːk', ['m', 'oː', 'n', 't', 'aː', 'k']),
+  v('de13.2', 'de.u13', 'Dienstag', 'Tuesday', 'ˈdiːnstaːk', ['d', 'iː', 'n', 's', 't', 'aː', 'k']),
+  v('de13.3', 'de.u13', 'Mittwoch', 'Wednesday', 'ˈmɪtvɔx', ['m', 'ɪ', 't', 'v', 'ɔ', 'x']),
+  v('de13.4', 'de.u13', 'Donnerstag', 'Thursday', 'ˈdɔnɐstaːk', ['d', 'ɔ', 'n', 'ɐ', 's', 't', 'aː', 'k']),
+  v('de13.5', 'de.u13', 'Freitag', 'Friday', 'ˈfʁaɪtaːk', ['f', 'ʁ', 'aɪ', 't', 'aː', 'k']),
+  v('de13.6', 'de.u13', 'Samstag', 'Saturday', 'ˈzamstaːk', ['z', 'a', 'm', 's', 't', 'aː', 'k']),
+  v('de13.7', 'de.u13', 'Sonntag', 'Sunday', 'ˈzɔntaːk', ['z', 'ɔ', 'n', 't', 'aː', 'k']),
+  v('de13.8', 'de.u13', 'der Monat', 'the month', 'deːɐ̯ ˈmoːnat', ['m', 'oː', 'n', 'a', 't']),
+  v('de13.9', 'de.u13', 'das Jahr', 'the year', 'das jaːɐ̯', ['j', 'aː', 'ɐ']),
+  v('de13.10', 'de.u13', 'die Stunde', 'the hour', 'diː ˈʃtʊndə', ['ʃ', 't', 'ʊ', 'n', 'd', 'ə']),
+  v('de13.11', 'de.u13', 'wie spät ist es?', 'what time is it?', 'viː ʃpɛːt ɪst ɛs', ['ʃ', 'p', 'ɛː', 't']),
+  v('de13.12', 'de.u13', 'der Feiertag', 'the holiday', 'deːɐ̯ ˈfaɪɐtaːk', ['f', 'aɪ', 'ɐ', 't', 'aː', 'k']),
+
+  // ── Unit 14: Weather & seasons ──
+  v('de14.1', 'de.u14', 'das Wetter', 'the weather', 'das ˈvɛtɐ', ['v', 'ɛ', 't', 'ɐ']),
+  v('de14.2', 'de.u14', 'die Sonne', 'the sun', 'diː ˈzɔnə', ['z', 'ɔ', 'n', 'ə']),
+  v('de14.3', 'de.u14', 'der Regen', 'the rain', 'deːɐ̯ ˈʁeːɡn̩', ['ʁ', 'eː', 'ɡ', 'n̩']),
+  v('de14.4', 'de.u14', 'der Schnee', 'the snow', 'deːɐ̯ ʃneː', ['ʃ', 'n', 'eː']),
+  v('de14.5', 'de.u14', 'der Wind', 'the wind', 'deːɐ̯ vɪnt', ['v', 'ɪ', 'n', 't']),
+  v('de14.6', 'de.u14', 'heiß', 'hot', 'haɪs', ['h', 'aɪ', 's']),
+  v('de14.7', 'de.u14', 'kalt', 'cold', 'kalt', ['k', 'a', 'l', 't']),
+  v('de14.8', 'de.u14', 'der Frühling', 'spring', 'deːɐ̯ ˈfʁyːlɪŋ', ['f', 'ʁ', 'yː', 'l', 'ɪ', 'ŋ']),
+  v('de14.9', 'de.u14', 'der Sommer', 'summer', 'deːɐ̯ ˈzɔmɐ', ['z', 'ɔ', 'm', 'ɐ']),
+  v('de14.10', 'de.u14', 'der Herbst', 'autumn', 'deːɐ̯ hɛʁpst', ['h', 'ɛ', 'ʁ', 'p', 's', 't']),
+  v('de14.11', 'de.u14', 'der Winter', 'winter', 'deːɐ̯ ˈvɪntɐ', ['v', 'ɪ', 'n', 't', 'ɐ']),
+  v('de14.12', 'de.u14', 'die Wolke', 'the cloud', 'diː ˈvɔlkə', ['v', 'ɔ', 'l', 'k', 'ə']),
+
+  // ── Unit 15: Shopping, colours & clothes ──
+  v('de15.1', 'de.u15', 'kaufen', 'to buy', 'ˈkaʊfn̩', ['k', 'aʊ', 'f', 'n̩']),
+  v('de15.2', 'de.u15', 'das Geschäft', 'the shop', 'das ɡəˈʃɛft', ['ɡ', 'ə', 'ʃ', 'ɛ', 'f', 't']),
+  v('de15.3', 'de.u15', 'teuer', 'expensive', 'ˈtɔʏɐ', ['t', 'ɔʏ', 'ɐ']),
+  v('de15.4', 'de.u15', 'billig', 'cheap', 'ˈbɪlɪç', ['b', 'ɪ', 'l', 'ɪ', 'ç']),
+  v('de15.5', 'de.u15', 'die Farbe', 'the colour', 'diː ˈfaʁbə', ['f', 'a', 'ʁ', 'b', 'ə']),
+  v('de15.6', 'de.u15', 'rot', 'red', 'ʁoːt', ['ʁ', 'oː', 't']),
+  v('de15.7', 'de.u15', 'blau', 'blue', 'blaʊ', ['b', 'l', 'aʊ']),
+  v('de15.8', 'de.u15', 'gelb', 'yellow', 'ɡɛlp', ['ɡ', 'ɛ', 'l', 'p']),
+  v('de15.9', 'de.u15', 'schwarz', 'black', 'ʃvaʁts', ['ʃ', 'v', 'a', 'ʁ', 'ts']),
+  v('de15.10', 'de.u15', 'das Hemd', 'the shirt', 'das hɛmt', ['h', 'ɛ', 'm', 't']),
+  v('de15.11', 'de.u15', 'die Schuhe', 'the shoes', 'diː ˈʃuːə', ['ʃ', 'uː', 'ə']),
+  v('de15.12', 'de.u15', 'die Größe', 'the size', 'diː ˈɡʁøːsə', ['ɡ', 'ʁ', 'øː', 's', 'ə']),
+
+  // ── Unit 16: Work & daily routine ──
+  v('de16.1', 'de.u16', 'die Arbeit', 'the work', 'diː ˈaʁbaɪt', ['a', 'ʁ', 'b', 'aɪ', 't']),
+  v('de16.2', 'de.u16', 'arbeiten', 'to work', 'ˈaʁbaɪtn̩', ['a', 'ʁ', 'b', 'aɪ', 't', 'n̩']),
+  v('de16.3', 'de.u16', 'der Beruf', 'the profession', 'deːɐ̯ bəˈʁuːf', ['b', 'ə', 'ʁ', 'uː', 'f']),
+  v('de16.4', 'de.u16', 'das Büro', 'the office', 'das byˈʁoː', ['b', 'y', 'ʁ', 'oː']),
+  v('de16.5', 'de.u16', 'der Termin', 'the appointment', 'deːɐ̯ tɛʁˈmiːn', ['t', 'ɛ', 'ʁ', 'm', 'iː', 'n']),
+  v('de16.6', 'de.u16', 'der Kollege', 'the colleague', 'deːɐ̯ kɔˈleːɡə', ['k', 'ɔ', 'l', 'eː', 'ɡ', 'ə']),
+  v('de16.7', 'de.u16', 'aufstehen', 'to get up', 'ˈaʊfʃteːən', ['aʊ', 'f', 'ʃ', 't', 'eː', 'n']),
+  v('de16.8', 'de.u16', 'früh', 'early', 'fʁyː', ['f', 'ʁ', 'yː']),
+  v('de16.9', 'de.u16', 'spät', 'late', 'ʃpɛːt', ['ʃ', 'p', 'ɛː', 't']),
+  v('de16.10', 'de.u16', 'der Feierabend', 'end of the workday', 'deːɐ̯ ˈfaɪɐˌʔaːbn̩t', ['f', 'aɪ', 'ɐ', 'aː', 'b']),
+  v('de16.11', 'de.u16', 'die Besprechung', 'the meeting', 'diː bəˈʃpʁɛçʊŋ', ['b', 'ə', 'ʃ', 'p', 'ʁ', 'ɛ', 'ç']),
+  v('de16.12', 'de.u16', 'verdienen', 'to earn', 'fɛɐ̯ˈdiːnən', ['f', 'ɛ', 'ɐ', 'd', 'iː', 'n']),
+
+  // ── Unit 17: Body & health ──
+  v('de17.1', 'de.u17', 'der Kopf', 'the head', 'deːɐ̯ kɔpf', ['k', 'ɔ', 'p', 'f']),
+  v('de17.2', 'de.u17', 'die Hand', 'the hand', 'diː hant', ['h', 'a', 'n', 't']),
+  v('de17.3', 'de.u17', 'der Bauch', 'the belly', 'deːɐ̯ baʊx', ['b', 'aʊ', 'x']),
+  v('de17.4', 'de.u17', 'das Auge', 'the eye', 'das ˈaʊɡə', ['aʊ', 'ɡ', 'ə']),
+  v('de17.5', 'de.u17', 'der Rücken', 'the back', 'deːɐ̯ ˈʁʏkn̩', ['ʁ', 'ʏ', 'k', 'n̩']),
+  v('de17.6', 'de.u17', 'der Arzt', 'the doctor', 'deːɐ̯ aːɐ̯tst', ['aː', 'ɐ', 'ts', 't']),
+  v('de17.7', 'de.u17', 'die Apotheke', 'the pharmacy', 'diː apoˈteːkə', ['a', 'p', 'o', 't', 'eː', 'k', 'ə']),
+  v('de17.8', 'de.u17', 'das Medikament', 'the medicine', 'das medikaˈmɛnt', ['m', 'e', 'd', 'i', 'k', 'a', 'm', 'ɛ', 'n', 't']),
+  v('de17.9', 'de.u17', 'es tut weh', 'it hurts', 'ɛs tuːt veː', ['t', 'uː', 't', 'v', 'eː']),
+  v('de17.10', 'de.u17', 'gesund', 'healthy', 'ɡəˈzʊnt', ['ɡ', 'ə', 'z', 'ʊ', 'n', 't']),
+  v('de17.11', 'de.u17', 'die Erkältung', 'the cold (illness)', 'diː ɛɐ̯ˈkɛltʊŋ', ['ɛ', 'ɐ', 'k', 'ɛ', 'l', 't', 'ʊ', 'ŋ']),
+  v('de17.12', 'de.u17', 'das Krankenhaus', 'the hospital', 'das ˈkʁaŋkn̩ˌhaʊs', ['k', 'ʁ', 'a', 'ŋ', 'k', 'n̩', 'h', 'aʊ', 's']),
+
+  // ── Unit 18: Everyday verbs ──
+  v('de18.1', 'de.u18', 'gehen', 'to go', 'ˈɡeːən', ['ɡ', 'eː', 'ə', 'n']),
+  v('de18.2', 'de.u18', 'kommen', 'to come', 'ˈkɔmən', ['k', 'ɔ', 'm', 'ə', 'n']),
+  v('de18.3', 'de.u18', 'machen', 'to do / make', 'ˈmaxn̩', ['m', 'a', 'x', 'n̩']),
+  v('de18.4', 'de.u18', 'sehen', 'to see', 'ˈzeːən', ['z', 'eː', 'ə', 'n']),
+  v('de18.5', 'de.u18', 'sprechen', 'to speak', 'ˈʃpʁɛçn̩', ['ʃ', 'p', 'ʁ', 'ɛ', 'ç', 'n̩']),
+  v('de18.6', 'de.u18', 'verstehen', 'to understand', 'fɛɐ̯ˈʃteːən', ['f', 'ɛ', 'ɐ', 'ʃ', 't', 'eː', 'n']),
+  v('de18.7', 'de.u18', 'wissen', 'to know', 'ˈvɪsn̩', ['v', 'ɪ', 's', 'n̩']),
+  v('de18.8', 'de.u18', 'können', 'can / to be able', 'ˈkœnən', ['k', 'œ', 'n', 'ə', 'n']),
+  v('de18.9', 'de.u18', 'müssen', 'must / to have to', 'ˈmʏsn̩', ['m', 'ʏ', 's', 'n̩']),
+  v('de18.10', 'de.u18', 'wollen', 'to want', 'ˈvɔlən', ['v', 'ɔ', 'l', 'ə', 'n']),
+  v('de18.11', 'de.u18', 'brauchen', 'to need', 'ˈbʁaʊxn̩', ['b', 'ʁ', 'aʊ', 'x', 'n̩']),
+  v('de18.12', 'de.u18', 'finden', 'to find', 'ˈfɪndn̩', ['f', 'ɪ', 'n', 'd', 'n̩']),
+
   // ── Unit 12: pronunciation drills ──
   v('de12.1', 'de.u12', 'schön', 'beautiful', 'ʃøːn', ['ʃ', 'øː', 'n']),
   v('de12.2', 'de.u12', 'grün', 'green', 'ɡʁyːn', ['ɡ', 'ʁ', 'yː', 'n']),
@@ -169,4 +261,10 @@ export const DE_SENTENCES: SentenceItem[] = [
   st('des.8', 'de.u11', ['Wir', 'sind', 'nach', 'Hause', 'gegangen'], 'We went home.', ['haben', 'ist', 'gehen']),
   st('des.9', 'de.u5', ['Ich', 'möchte', 'die', 'Rechnung', 'bitte'], "I'd like the bill please.", ['möchten', 'der', 'danke']),
   st('des.10', 'de.u6', ['Wo', 'ist', 'die', 'Haltestelle'], 'Where is the stop?', ['Wer', 'sind', 'der']),
+  st('des.11', 'de.u18', ['Ich', 'kann', 'Deutsch', 'sprechen'], 'I can speak German.', ['kannst', 'spricht', 'muss']),
+  st('des.12', 'de.u18', ['Wir', 'müssen', 'jetzt', 'gehen'], 'We have to go now.', ['muss', 'geht', 'kommen']),
+  st('des.13', 'de.u16', ['Ich', 'gehe', 'zur', 'Arbeit'], 'I go to work.', ['gehen', 'zum', 'arbeiten']),
+  st('des.14', 'de.u13', ['Heute', 'ist', 'Montag'], 'Today is Monday.', ['Morgen', 'Dienstag', 'war']),
+  st('des.15', 'de.u15', ['Das', 'Hemd', 'ist', 'zu', 'teuer'], 'The shirt is too expensive.', ['Der', 'billig', 'sehr']),
+  st('des.16', 'de.u17', ['Mein', 'Kopf', 'tut', 'weh'], 'My head hurts.', ['Meine', 'Hand', 'gut']),
 ];
