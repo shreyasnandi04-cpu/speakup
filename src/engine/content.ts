@@ -1,5 +1,6 @@
 import type { CefrLevel } from './mastery';
 import { ES_SKILLS, ES_VOCAB, ES_SENTENCES } from './course.es';
+import { DE_SKILLS, DE_VOCAB, DE_SENTENCES } from './course.de';
 
 export type SkillKind = 'vocab' | 'grammar' | 'phonology' | 'listening' | 'speaking';
 
@@ -387,18 +388,21 @@ NEW_LANG_CODES.forEach((langObj) => {
   Spanish skill sets and duplicate words in the same lesson.
 */
 export const SKILLS: Skill[] = [
-  ...baseSkills.filter((s) => s.lang !== 'es'),
+  ...baseSkills.filter((s) => s.lang !== 'es' && s.lang !== 'de'),
   ...ES_SKILLS,
+  ...DE_SKILLS,
   ...dynamicSkills,
 ];
 export const VOCAB: VocabItem[] = [
-  ...baseVocab.filter((v) => !v.skillId.startsWith('es.')),
+  ...baseVocab.filter((v) => !v.skillId.startsWith('es.') && !v.skillId.startsWith('de.')),
   ...ES_VOCAB,
+  ...DE_VOCAB,
   ...dynamicVocab,
 ];
 export const SENTENCES: SentenceItem[] = [
-  ...baseSentences.filter((s) => !s.skillId.startsWith('es.')),
+  ...baseSentences.filter((s) => !s.skillId.startsWith('es.') && !s.skillId.startsWith('de.')),
   ...ES_SENTENCES,
+  ...DE_SENTENCES,
   ...dynamicSentences,
 ];
 export const PERSONAS: Persona[] = [...basePersonas, ...dynamicPersonas];
