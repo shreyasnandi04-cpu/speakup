@@ -12,6 +12,7 @@ import { ShopModal } from './ShopModal';
 import {
   BuildingIcon,
   CallIcon,
+  ExamIcon,
   FlameIcon,
   GameIcon,
   HomeIcon,
@@ -34,6 +35,7 @@ type NavItem = {
   card buried on another screen, which is how /app/lab ended up orphaned.
 
     Learn    what do I do next        (the road map)
+    Tests    what unlocks the next    (the gate exams)
     Practice how do I drill           (games + pronunciation lab)
     Call     can I actually speak
     Tower    what have I built
@@ -41,6 +43,7 @@ type NavItem = {
 */
 const NAV: NavItem[] = [
   { to: '/app', label: 'Learn', Icon: HomeIcon },
+  { to: '/app/tests', label: 'Tests', Icon: ExamIcon },
   { to: '/app/play', label: 'Practice', Icon: GameIcon },
   { to: '/app/call', label: 'Call', Icon: CallIcon },
   { to: '/app/build', label: 'Tower', Icon: BuildingIcon },

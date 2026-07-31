@@ -33,6 +33,21 @@ function Svg({
   );
 }
 
+export const LockIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+  </Svg>
+);
+
+export const ExamIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4V3.5A1.5 1.5 0 0 1 10.5 2h3A1.5 1.5 0 0 1 15 3.5V4" />
+    <path d="m8.5 12.5 2 2 4-4.5" />
+  </Svg>
+);
+
 export const KeyboardIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="2" y="6" width="20" height="12" rx="2" />
