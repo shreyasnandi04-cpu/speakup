@@ -1,20 +1,25 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import type { ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { spring } from '../design/motion';
-import { languageByCode } from '../engine/content';
+import { LANGUAGES, languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
+import { setSoundEnabled } from '../lib/audio';
 import { useStore } from '../store';
+import { LogoMark } from './ui/Logo';
+import { SettingsModal } from './SettingsModal';
+import { ShopModal } from './ShopModal';
 import {
+  BuildingIcon,
   CallIcon,
-  ChartIcon,
   FlameIcon,
   GameIcon,
-  GraphIcon,
   HomeIcon,
   MoonIcon,
   SparkIcon,
   SunIcon,
+  SettingsIcon,
+  TownIcon,
 } from './ui/Icons';
 
 type NavItem = {
@@ -23,13 +28,23 @@ type NavItem = {
   Icon: (p: { size?: number; className?: string }) => React.ReactElement;
 };
 
-// Five destinations — the ceiling for a bottom bar (bottom-nav-limit).
+/*
+  Five destinations, each answering one question — and every one of them is in
+  the bottom bar. Sidebar-only items were unreachable on mobile except via a
+  card buried on another screen, which is how /app/lab ended up orphaned.
+
+    Learn    what do I do next        (the road map)
+    Practice how do I drill           (games + pronunciation lab)
+    Call     can I actually speak
+    Tower    what have I built
+    Profile  how am I doing overall
+*/
 const NAV: NavItem[] = [
-  { to: '/', label: 'Today', Icon: HomeIcon },
-  { to: '/path', label: 'Path', Icon: GraphIcon },
-  { to: '/play', label: 'Play', Icon: GameIcon },
-  { to: '/call', label: 'Call', Icon: CallIcon },
-  { to: '/progress', label: 'Progress', Icon: ChartIcon },
+  { to: '/app', label: 'Learn', Icon: HomeIcon },
+  { to: '/app/play', label: 'Practice', Icon: GameIcon },
+  { to: '/app/call', label: 'Call', Icon: CallIcon },
+  { to: '/app/build', label: 'Tower', Icon: BuildingIcon },
+  { to: '/app/profile', label: 'Profile', Icon: TownIcon },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -39,10 +54,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   const targetLang = useStore((s) => s.profile.targetLang);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
+  const startLanguage = useStore((s) => s.startLanguage);
+  const ensureStudentId = useStore((s) => s.ensureStudentId);
+  const soundEnabled = useStore((s) => s.soundEnabled);
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isShopOpen, setIsShopOpen] = useState(false);
   const lang = languageByCode(targetLang);
 
+  // Backfills a studentId for any profile that reached the app before this
+  // field existed — everyone else already got one at registration.
+  useEffect(() => {
+    ensureStudentId();
+  }, [ensureStudentId]);
+
+  // The audio module keeps its own module-level flag (call sites don't read
+  // the store), so a fresh page load has to push the persisted preference in.
+  useEffect(() => {
+    setSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
+
   return (
-    <div className="ambient-field min-h-dvh">
+    <div className="ambient-field wood-grain grain-overlay min-h-dvh relative overflow-hidden">
+      {/* Drifting background neon blobs */}
+      <div className="absolute top-[-15%] left-[-15%] w-[60%] h-[60%] rounded-full bg-primary/10 blur-[120px] pointer-events-none animate-float-slow lamp-glow z-0" />
+      <div className="absolute bottom-[-15%] right-[-15%] w-[60%] h-[60%] rounded-full bg-mastery/10 blur-[120px] pointer-events-none animate-float-medium lamp-glow z-0" />
+
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-pill focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
@@ -59,9 +96,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               <SideLink key={item.to} item={item} active={isActive(pathname, item.to)} />
             ))}
           </nav>
-          <div className="mt-auto flex flex-col gap-3">
-            <StatRow streak={streak} xp={xp} />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          <div className="mt-auto flex flex-col gap-3.5">
+            <StatRow streak={streak} xp={xp} onShopOpen={() => setIsShopOpen(true)} />
+            <div className="flex flex-col gap-1.5">
+              <span className="text-micro text-fg-subtle px-1 font-medium">Language</span>
+              <LanguageSelector targetLang={targetLang} onChange={startLanguage} />
+            </div>
+            <div className="flex gap-2">
+              <ThemeToggle theme={theme} onToggle={toggleTheme} className="flex-1" />
+              <SettingsToggle onClick={() => setIsSettingsOpen(true)} className="flex-1" />
+            </div>
           </div>
         </aside>
 
@@ -70,8 +114,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="flex items-center justify-between gap-3 py-5 lg:hidden">
             <Brand compact />
             <div className="flex items-center gap-2">
-              <StatRow streak={streak} xp={xp} compact />
+              <StatRow streak={streak} xp={xp} compact onShopOpen={() => setIsShopOpen(true)} />
+              <LanguageSelector targetLang={targetLang} onChange={startLanguage} compact />
               <ThemeToggle theme={theme} onToggle={toggleTheme} compact />
+              <SettingsToggle onClick={() => setIsSettingsOpen(true)} compact />
             </div>
           </header>
 
@@ -91,23 +137,33 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <BottomNav pathname={pathname} />
+
+      <AnimatePresence>
+        {isSettingsOpen && (
+          <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isShopOpen && (
+          <ShopModal isOpen={isShopOpen} onClose={() => setIsShopOpen(false)} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 function isActive(pathname: string, to: string): boolean {
-  return to === '/' ? pathname === '/' : pathname.startsWith(to);
+  return to === '/app' ? pathname === '/app' || pathname === '/app/' : pathname.startsWith(to);
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary">
-        <SparkIcon size={20} />
-      </span>
-      {!compact && <span className="font-display text-title font-bold tracking-tight">SpeakUp</span>}
-      {compact && <span className="font-display text-lead font-bold">SpeakUp</span>}
-    </div>
+    <Link to="/" className="flex items-center gap-2.5">
+      <LogoMark size={36} />
+      {!compact && <span className="font-display text-title font-bold tracking-tight text-fg">SpeakUp</span>}
+      {compact && <span className="font-display text-lead font-bold text-fg">SpeakUp</span>}
+    </Link>
   );
 }
 
@@ -145,7 +201,7 @@ function BottomNav({ pathname }: { pathname: string }) {
       aria-label="Main"
       className={cn(
         'fixed inset-x-0 bottom-0 z-40 lg:hidden',
-        'border-t border-line bg-surface/95 backdrop-blur-xl',
+        'glass-nav border-t border-line',
         // Keeps targets off the home indicator (safe-area-awareness).
         'pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2',
       )}
@@ -191,11 +247,15 @@ function StatRow({
   streak,
   xp,
   compact = false,
+  onShopOpen,
 }: {
   streak: number;
   xp: number;
   compact?: boolean;
+  onShopOpen: () => void;
 }) {
+  const gems = useStore((s) => s.gems);
+
   return (
     <div className={cn('flex items-center gap-2', compact ? '' : 'flex-col items-stretch')}>
       <div className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline">
@@ -208,6 +268,14 @@ function StatRow({
         <span className="tnum text-label font-medium">{xp.toLocaleString()}</span>
         {!compact && <span className="text-micro text-fg-subtle">XP</span>}
       </div>
+      <button
+        onClick={onShopOpen}
+        className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline cursor-pointer hover:border-line-strong hover:bg-elevated/80 transition-colors text-left"
+      >
+        <span>💎</span>
+        <span className="tnum text-label font-medium">{gems}</span>
+        {!compact && <span className="text-micro text-fg-subtle">Gems</span>}
+      </button>
     </div>
   );
 }
@@ -216,10 +284,12 @@ function ThemeToggle({
   theme,
   onToggle,
   compact = false,
+  className,
 }: {
   theme: 'dark' | 'light';
   onToggle: () => void;
   compact?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -229,10 +299,67 @@ function ThemeToggle({
         'flex min-h-[44px] items-center gap-2 rounded-pill px-3 text-label',
         'text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer',
         compact ? 'min-w-[44px] justify-center' : 'hairline justify-center',
+        className
       )}
     >
       {theme === 'dark' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
       {!compact && <span>{theme === 'dark' ? 'Dark' : 'Light'}</span>}
     </button>
+  );
+}
+
+function SettingsToggle({
+  onClick,
+  compact = false,
+  className,
+}: {
+  onClick: () => void;
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label="Open settings"
+      className={cn(
+        'flex min-h-[44px] items-center gap-2 rounded-pill px-3 text-label',
+        'text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer',
+        compact ? 'min-w-[44px] justify-center' : 'hairline justify-center',
+        className
+      )}
+    >
+      <SettingsIcon size={16} />
+      {!compact && <span>Settings</span>}
+    </button>
+  );
+}
+
+function LanguageSelector({
+  targetLang,
+  onChange,
+  compact = false,
+}: {
+  targetLang: string;
+  onChange: (lang: string) => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className={cn(
+      "relative flex items-center bg-elevated border border-line rounded-pill px-3 py-1.5 hairline text-label font-medium text-fg-muted cursor-pointer hover:border-line-strong hover:text-fg",
+      compact ? "min-h-[44px] px-2.5" : "w-full min-h-[44px]"
+    )}>
+      <select
+        value={targetLang}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-transparent outline-none cursor-pointer w-full text-center focus:outline-none focus:ring-0 border-0 p-0 text-label font-medium text-fg appearance-none"
+        style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
+      >
+        {LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code} className="bg-surface text-fg">
+            {compact ? l.code.toUpperCase() : l.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

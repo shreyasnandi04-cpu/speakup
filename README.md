@@ -1,6 +1,6 @@
 # SpeakUp
 
-An AI-native language learning app built around adaptive mastery rather than a fixed skill tree — games, live AI conversation practice, and sound-by-sound pronunciation feedback.
+An AI-native language learning platform built around adaptive mastery rather than a fixed skill tree — games, live AI conversation practice, and sound-by-sound pronunciation feedback.
 
 Where most apps bolt AI conversation onto a decade-old gamification core, SpeakUp treats the adaptive-mastery model as the product's centre: the path is generated per learner and resequenced after every session.
 

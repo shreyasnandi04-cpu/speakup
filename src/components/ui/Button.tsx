@@ -7,7 +7,8 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-hover shadow-e1',
+  // sheen: a gold highlight sweeps across on hover — see .sheen in index.css.
+  primary: 'sheen bg-primary text-on-primary hover:bg-primary-hover shadow-e1',
   secondary: 'bg-elevated text-fg hairline hover:border-line-strong',
   ghost: 'bg-transparent text-fg-muted hover:text-fg hover:bg-elevated',
   danger: 'bg-danger/15 text-danger hairline border-danger/35 hover:bg-danger/25',

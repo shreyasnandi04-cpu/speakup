@@ -2,11 +2,12 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { SpeakerIcon } from '../components/ui/Icons';
 import { answerFeedback, spring, staticVariants } from '../design/motion';
-import { languageByCode, vocabForLang } from '../engine/content';
+import { languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
 import { speak } from '../lib/speech';
-import { useStore, useTodaysMix } from '../store';
+import { useStore, useTaughtVocab, useTodaysMix } from '../store';
 import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { playClick } from '../lib/audio';
 
 type Tile = {
   key: string;
@@ -27,6 +28,8 @@ export function WordMatch({ onExit }: { onExit: () => void }) {
   const targetLang = useStore((s) => s.profile.targetLang);
   const answer = useStore((s) => s.answer);
   const mix = useTodaysMix(PAIRS);
+  // Practice only replays words the course has already taught.
+  const taught = useTaughtVocab(targetLang);
   const locale = languageByCode(targetLang).locale;
 
   const [round, setRound] = useState(0);
@@ -48,7 +51,7 @@ export function WordMatch({ onExit }: { onExit: () => void }) {
 
   useEffect(() => {
     const prioritized = new Set(mixRef.current.map((m) => m.skillId));
-    const all = vocabForLang(targetLang);
+    const all = taught;
     // Prefer vocabulary from the skills the scheduler surfaced.
     const preferred = all.filter((v) => prioritized.has(v.skillId));
     const rest = all.filter((v) => !prioritized.has(v.skillId));
@@ -70,7 +73,7 @@ export function WordMatch({ onExit }: { onExit: () => void }) {
     setSelected(null);
     attemptsRef.current = { correct: 0, total: 0, skills: new Set() };
     shownAtRef.current = Date.now();
-  }, [targetLang, round]);
+  }, [targetLang, round, taught]);
 
   const pairCount = tiles.length / 2;
 
@@ -111,6 +114,8 @@ export function WordMatch({ onExit }: { onExit: () => void }) {
 
   const handleTap = (tile: Tile) => {
     if (matched.has(tile.itemId)) return;
+
+    playClick();
 
     if (tile.side === 'term') {
       void speak(tile.text, { locale, rate: 0.92 });

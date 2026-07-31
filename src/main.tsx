@@ -7,7 +7,17 @@ import './index.css';
 // Apply the persisted theme before first paint so there is no flash of the
 // wrong surface color.
 try {
-  const saved = JSON.parse(localStorage.getItem('speakup.v1') ?? '{}');
+  // Migrate speakup.v2 to speakup.v2
+  if (!localStorage.getItem('speakup.v2') && localStorage.getItem('speakup.v2')) {
+    localStorage.setItem('speakup.v2', localStorage.getItem('speakup.v2')!);
+  }
+
+  const saved = JSON.parse(
+    localStorage.getItem('speakup.v2') ?? 
+    localStorage.getItem('speakup.v2') ?? 
+    localStorage.getItem('speakup.v1') ?? 
+    '{}'
+  );
   if (saved?.state?.theme === 'light') {
     document.documentElement.setAttribute('data-theme', 'light');
   }

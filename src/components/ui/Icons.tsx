@@ -80,6 +80,15 @@ export const MicOffIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const BuildingIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 20.5h18" />
+    <path d="M12 3.5 4.5 8.2v12.3h15V8.2L12 3.5Z" />
+    <path d="M9.5 20.5v-4.2h5v4.2" />
+    <path d="M9 11.5h1.5M13.5 11.5H15" />
+  </Svg>
+);
+
 export const ChartIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
@@ -154,5 +163,28 @@ export const SunIcon = (p: IconProps) => (
 export const MoonIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+  </Svg>
+);
+
+/** Town — a cluster of roofs, distinct from the single BuildingIcon. */
+export const TownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.5 20.5h19" />
+    <path d="M4 20.5v-6l3.5-2.8 3.5 2.8v6" />
+    <path d="M13 20.5v-9l3.5-2.8L20 11.5v9" />
+  </Svg>
+);
+
+export const UserIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M4.5 20c1-3.8 4.2-6 7.5-6s6.5 2.2 7.5 6" />
+  </Svg>
+);
+
+export const AlertIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3.5 21.5 20h-19L12 3.5Z" />
+    <path d="M12 10v4M12 16.8v.2" />
   </Svg>
 );

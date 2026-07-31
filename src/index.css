@@ -11,51 +11,86 @@
 */
 @layer base {
   :root {
-    --bg: 9 10 16;
-    --surface: 18 20 28;
-    --elevated: 24 27 37;
+    /* Dark walnut: warm browns under lamplight, never neutral grey. */
+    --bg: 22 16 11;
+    --surface: 32 23 16;
+    --elevated: 43 31 22;
     --overlay: 0 0 0;
-    --line: 38 42 56;
-    --line-strong: 58 64 82;
+    --line: 62 46 33;
+    --line-strong: 92 69 49;
 
-    --fg: 237 239 245;
-    --fg-muted: 160 166 184;
-    /* Tuned to clear 4.5:1 on --elevated at 12px, the smallest size it is used
-       at. Anything dimmer failed WCAG AA on the metadata lines. */
-    --fg-subtle: 129 135 153;
+    --fg: 245 236 222;
+    --fg-muted: 198 178 152;
+    /* 4.9:1 on --elevated at 12px, the smallest size it is used at. Every
+       value in this block was computed against its actual surface, not picked
+       by eye — warm palettes drift below AA very easily. */
+    --fg-subtle: 160 140 118;
 
-    /* Lifted from #4F46E5 for dark-surface contrast (color-dark-mode). */
-    --primary: 129 132 246;
-    --primary-hover: 150 152 250;
-    --on-primary: 12 12 24;
+    /* Aged gold. 7.6:1 on --elevated. */
+    --primary: 233 166 60;
+    --primary-hover: 245 182 82;
+    --on-primary: 43 26 8;
 
-    --mastery: 52 199 123;
-    --warn: 233 178 74;
-    --danger: 244 113 116;
-    --info: 106 178 240;
+    /* Moss rather than emerald — a cold green fights the wood. */
+    --mastery: 127 176 105;
+    --warn: 231 184 75;
+    --danger: 224 112 90;
+    --info: 111 176 168;
+
+    /*
+      Glass. Four things make a surface read as glass rather than as a
+      transparent box: a translucent fill, a blurred+saturated backdrop, a lit
+      top edge, and depth beneath it. Each is a token so light and dark can be
+      tuned independently — on dark the rim is a faint white sheen, on light it
+      has to be near-opaque white or the panel disappears into the page.
+    */
+    --glass-fill: var(--surface);
+    --glass-alpha: 0.58;
+    --glass-blur: 18px;
+    --glass-saturate: 1.4;
+    /* Warm rim: a neutral white edge over walnut reads as plastic, not glass. */
+    --glass-rim: 255 232 198;
+    --glass-rim-alpha: 0.11;
+    --glass-sheen: 0.08;
+    --glass-shadow: 0 8px 32px -10px rgb(18 8 2 / 0.62);
   }
 
   :root[data-theme='light'] {
-    --bg: 247 248 251;
-    --surface: 255 255 255;
+    /* Parchment and cream — the light theme is aged paper, not white. */
+    --bg: 250 243 231;
+    --surface: 255 251 244;
     --elevated: 255 255 255;
-    --overlay: 20 22 32;
-    --line: 226 230 240;
-    --line-strong: 200 206 222;
+    --overlay: 42 28 16;
+    --line: 233 219 197;
+    --line-strong: 205 184 152;
 
-    --fg: 24 26 38;
-    --fg-muted: 92 99 120;
-    /* Same 4.5:1 target as dark — light mode was the worse offender at 3.49:1. */
-    --fg-subtle: 104 111 132;
+    --fg: 44 30 18;
+    --fg-muted: 108 86 61;
+    /* 5.2:1 on white. */
+    --fg-subtle: 128 105 78;
 
-    --primary: 79 70 229;
-    --primary-hover: 67 58 210;
+    /* Burnt orange. 4.6:1 on white — the darkest orange that still reads warm
+       rather than brown, and the lightest that clears AA. */
+    --primary: 184 92 26;
+    --primary-hover: 158 78 14;
     --on-primary: 255 255 255;
 
-    --mastery: 22 128 78;
-    --warn: 168 110 12;
-    --danger: 198 40 52;
-    --info: 26 106 176;
+    --mastery: 46 125 50;
+    --warn: 154 107 18;
+    --danger: 178 64 42;
+    --info: 34 112 107;
+
+    /* Light glass sits on a near-white page, so it needs a higher fill alpha
+       and a real border — a 0.58 white panel on a #F7F8FB page is invisible. */
+    --glass-fill: 255 251 244;
+    --glass-alpha: 0.74;
+    --glass-blur: 20px;
+    --glass-saturate: 1.6;
+    --glass-rim: 255 255 255;
+    --glass-rim-alpha: 0.92;
+    --glass-sheen: 0.9;
+    /* Brown-tinted shadow — a grey shadow on cream looks dirty. */
+    --glass-shadow: 0 8px 32px -12px rgb(92 60 28 / 0.2);
   }
 
   * {
@@ -113,14 +148,239 @@
 
 @layer components {
   /* Ambient field behind the app shell — static gradient, not an animation. */
+  /* Lamplight pooling on wood: warm from above, deepening toward the floor. */
   .ambient-field {
     background:
-      radial-gradient(60rem 40rem at 15% -10%, rgb(var(--primary) / 0.16), transparent 60%),
-      radial-gradient(45rem 35rem at 95% 5%, rgb(var(--mastery) / 0.1), transparent 55%);
+      radial-gradient(60rem 40rem at 15% -10%, rgb(var(--primary) / 0.18), transparent 60%),
+      radial-gradient(45rem 35rem at 95% 5%, rgb(var(--warn) / 0.12), transparent 55%),
+      radial-gradient(50rem 30rem at 50% 110%, rgb(var(--mastery) / 0.07), transparent 60%),
+      linear-gradient(180deg, transparent, rgb(var(--bg)));
   }
 
   .hairline {
     @apply border border-line;
+  }
+
+  /*
+    Wood grain. Three streak layers at 92/88/90 degrees: the slight angular
+    disagreement makes them interfere so the grain never looks like a ruled
+    grid, and the varying periods (7/13/29px) stop a repeat from being visible.
+  */
+  .wood-grain {
+    background-image:
+      repeating-linear-gradient(92deg, rgb(var(--line) / 0.16) 0 1px, transparent 1px 7px),
+      repeating-linear-gradient(88deg, rgb(var(--line) / 0.1) 0 1px, transparent 1px 13px),
+      repeating-linear-gradient(90deg, rgb(var(--primary) / 0.05) 0 2px, transparent 2px 29px);
+  }
+
+  /* Paper/wood tooth. Inline SVG turbulence — a few hundred bytes, no request. */
+  .grain-overlay::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /*
+    Gold sheen sweep. Fires on hover only — a highlight that loops forever reads
+    as a loading state and stops meaning anything.
+  */
+  @keyframes sheen-sweep {
+    from {
+      transform: translateX(-130%) skewX(-18deg);
+    }
+    to {
+      transform: translateX(240%) skewX(-18deg);
+    }
+  }
+
+  .sheen {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset: -20% -60%;
+    pointer-events: none;
+    transform: translateX(-130%) skewX(-18deg);
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgb(255 238 205 / 0.26) 50%,
+      transparent 70%
+    );
+  }
+  .sheen:hover::after,
+  .sheen:focus-visible::after {
+    animation: sheen-sweep 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Molten-gold text for hero words. */
+  @keyframes gold-drift {
+    to {
+      background-position: 200% center;
+    }
+  }
+  .gold-text {
+    background-image: linear-gradient(
+      100deg,
+      rgb(var(--primary)) 0%,
+      rgb(255 226 168) 45%,
+      rgb(var(--primary)) 90%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gold-drift 7s linear infinite;
+  }
+
+  /* Lamplight breathing behind the shell — very slow, very low contrast. */
+  @keyframes lamp-breathe {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.85;
+      transform: scale(1.08);
+    }
+  }
+  .lamp-glow {
+    animation: lamp-breathe 11s ease-in-out infinite;
+  }
+
+  /*
+    Base glass. Note there is no `!important` on the fill: callers that pass a
+    `bg-*` utility (the tinted dashboard cards) override the fill while keeping
+    the blur, rim, and depth — so glass composes instead of fighting overrides.
+
+    The lit top edge is an inset box-shadow rather than a pseudo-element, so it
+    costs no extra DOM node and never interferes with children.
+  */
+  .glass-panel {
+    background: rgb(var(--glass-fill) / var(--glass-alpha));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    border: 1px solid rgb(var(--glass-rim) / var(--glass-rim-alpha));
+    box-shadow:
+      var(--glass-shadow),
+      inset 0 1px 0 0 rgb(255 255 255 / var(--glass-sheen));
+  }
+
+  /* Sticky bars: content scrolls underneath, so readability beats transparency.
+     Less blur radius, more fill. */
+  .glass-nav {
+    background: rgb(var(--glass-fill) / calc(var(--glass-alpha) + 0.24));
+    backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
+  }
+
+  /* Modals float over arbitrary content — push fill up further so text stays
+     legible no matter what is behind them. */
+  .glass-modal {
+    background: rgb(var(--glass-fill) / calc(var(--glass-alpha) + 0.3));
+    backdrop-filter: blur(28px) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(28px) saturate(var(--glass-saturate));
+    border: 1px solid rgb(var(--glass-rim) / var(--glass-rim-alpha));
+    box-shadow:
+      0 24px 64px -16px rgb(0 0 0 / 0.6),
+      inset 0 1px 0 0 rgb(255 255 255 / var(--glass-sheen));
+  }
+
+  /* Scrim behind a modal — blur is what signals "the layer below is dismissed". */
+  .glass-scrim {
+    background: rgb(var(--overlay) / 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  /*
+    Fallback: Firefox only enabled backdrop-filter by default recently, and it
+    is still absent in some embedded webviews. Without this the panels render
+    as flat translucent boxes over raw content and text becomes unreadable.
+  */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-panel,
+    .glass-nav,
+    .glass-modal {
+      background: rgb(var(--surface));
+    }
+    .glass-scrim {
+      background: rgb(var(--overlay) / 0.8);
+    }
+  }
+
+  /*
+    Some people find translucency genuinely hard to read; macOS and iOS expose
+    that as a system setting. Honour it — glass is decoration, legibility is not.
+  */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-panel,
+    .glass-nav,
+    .glass-modal {
+      background: rgb(var(--surface));
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .glass-scrim {
+      background: rgb(var(--overlay) / 0.85);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  .glow-primary {
+    box-shadow: 0 0 16px rgb(var(--primary) / 0.28);
+  }
+  .glow-mastery {
+    box-shadow: 0 0 16px rgb(var(--mastery) / 0.28);
+  }
+  .glow-warn {
+    box-shadow: 0 0 16px rgb(var(--warn) / 0.28);
+  }
+
+  @keyframes float-slow {
+    0%, 100% {
+      transform: translate(0, 0) scale(1);
+    }
+    50% {
+      transform: translate(120px, 60px) scale(1.18);
+    }
+  }
+  @keyframes float-medium {
+    0%, 100% {
+      transform: translate(0, 0) scale(1.18);
+    }
+    50% {
+      transform: translate(-90px, -45px) scale(0.85);
+    }
+  }
+  @keyframes pulse-glow {
+    0%, 100% {
+      opacity: 0.8;
+      filter: drop-shadow(0 0 8px rgb(var(--primary) / 0.4));
+    }
+    50% {
+      opacity: 1;
+      filter: drop-shadow(0 0 16px rgb(var(--primary) / 0.7));
+    }
+  }
+
+  .animate-float-slow {
+    animation: float-slow 22s ease-in-out infinite;
+  }
+  .animate-float-medium {
+    animation: float-medium 16s ease-in-out infinite;
+  }
+  .glow-pulse {
+    animation: pulse-glow 3s ease-in-out infinite;
   }
 }
 

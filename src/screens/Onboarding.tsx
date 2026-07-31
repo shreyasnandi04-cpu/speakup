@@ -2,7 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { ArrowRightIcon, CheckIcon, SparkIcon } from '../components/ui/Icons';
+import { ArrowRightIcon, CheckIcon } from '../components/ui/Icons';
+import { LogoMark } from '../components/ui/Logo';
 import { duration, ease, riseIn, staggerParent, staticVariants } from '../design/motion';
 
 import { LANGUAGES, skillsForLang, vocabForLang, type VocabItem } from '../engine/content';
@@ -89,10 +90,8 @@ export function Onboarding() {
           transition={{ duration: duration.slow, ease: ease.out }}
           className="mb-8 flex items-center gap-2.5"
         >
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-on-primary">
-            <SparkIcon size={22} />
-          </span>
-          <span className="font-display text-title font-bold tracking-tight">SpeakUp</span>
+          <LogoMark size={40} />
+          <span className="font-display text-title font-bold tracking-tight text-fg">SpeakUp</span>
         </motion.div>
 
         <StepDots step={step} />

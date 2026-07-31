@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PersonaAvatar } from '../components/PersonaAvatar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -14,6 +14,7 @@ import {
   SpeakerIcon,
 } from '../components/ui/Icons';
 import { LiveWaveform } from '../components/ui/Waveform';
+import { VocalSonar } from '../components/VocalSonar';
 import { popIn, riseIn, staggerParent, staticVariants } from '../design/motion';
 import {
   SCENARIOS,
@@ -31,6 +32,8 @@ import {
   type Correction,
   type Turn,
 } from '../engine/conversation';
+import { fogAt } from '../engine/fog';
+import { computeTower } from '../engine/tower';
 import { cn } from '../lib/cn';
 import { speak, speechRecognitionSupported, stopSpeaking, useMicAnalyser, useSpeechRecognition } from '../lib/speech';
 import { useStore } from '../store';
@@ -40,7 +43,15 @@ type Phase = 'setup' | 'live' | 'debrief';
 export function CallScreen() {
   const targetLang = useStore((s) => s.profile.targetLang);
   const answer = useStore((s) => s.answer);
+  const skills = useStore((s) => s.skills);
+  const passedTests = useStore((s) => s.passedTests);
   const lang = languageByCode(targetLang);
+
+  // Calls inherit the altitude you have actually climbed to.
+  const fog = useMemo(() => {
+    const t = computeTower(targetLang, skills, passedTests);
+    return fogAt(t.built + 1, t.height);
+  }, [targetLang, skills, passedTests]);
   const reduced = useReducedMotion();
 
   const personas = personasForLang(targetLang);
@@ -91,13 +102,15 @@ export function CallScreen() {
         { id: `p-${Date.now()}`, speaker: 'persona', text, translation, at: Date.now() },
       ]);
       setPersonaSpeaking(true);
+      const base = persona?.pace === 'slow' ? 0.82 : persona?.pace === 'fast' ? 1.12 : 0.96;
       void speak(text, {
         locale: persona?.voiceLocale ?? lang.locale,
-        rate: persona?.pace === 'slow' ? 0.82 : persona?.pace === 'fast' ? 1.12 : 0.96,
+        // The Fog: the persona's pace is their own, then altitude speeds it up.
+        rate: base * (0.9 + fog.rate * 0.2),
         onEnd: () => setPersonaSpeaking(false),
       });
     },
-    [persona, lang.locale],
+    [persona, lang.locale, fog.rate],
   );
 
   const startCall = () => {
@@ -238,16 +251,19 @@ export function CallScreen() {
             <CloseIcon size={18} />
           </button>
 
-          <div className="flex flex-col items-center gap-4">
+          <div className="flex flex-col items-center gap-4 w-full">
             <PersonaAvatar persona={persona} speaking={personaSpeaking} />
             <div className="text-center">
               <p className="font-display text-lead font-semibold">{persona.name}</p>
               <p className="text-micro text-fg-subtle">{persona.region}</p>
             </div>
+            <div className="w-full max-w-[280px]">
+              <VocalSonar active={micOn} />
+            </div>
           </div>
         </div>
 
-        {/* Caption bar */}
+        {/* Caption bar — legibility itself is the difficulty curve (the Fog). */}
         <div className="min-h-[92px] border-t border-line bg-surface px-5 py-4">
           <AnimatePresence mode="wait">
             {showCaptions && (
@@ -258,6 +274,7 @@ export function CallScreen() {
                 animate="show"
                 exit="exit"
                 aria-live="polite"
+                style={{ opacity: Math.max(0.25, fog.captions) }}
               >
                 {turns.length === 0 ? (
                   <p className="text-label text-fg-subtle">Connecting…</p>

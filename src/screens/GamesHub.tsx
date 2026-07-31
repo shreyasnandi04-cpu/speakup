@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
-import { ArrowRightIcon, ClockIcon, GameIcon, GraphIcon, SpeakerIcon } from '../components/ui/Icons';
+import { ArrowRightIcon, ClockIcon, GameIcon, GraphIcon, MicIcon, SpeakerIcon } from '../components/ui/Icons';
 import { duration, ease, riseIn, staggerParent, staticVariants } from '../design/motion';
 import { ListeningDrill } from '../games/ListeningDrill';
 import { SentenceBuilder } from '../games/SentenceBuilder';
@@ -49,6 +49,15 @@ const GAMES: GameDef[] = [
     tone: 'info',
   },
   {
+    id: 'lab',
+    title: 'Pronunciation lab',
+    blurb: 'Say a word aloud and get a score per sound, with articulation tips.',
+    trains: 'Pronunciation',
+    minutes: '3 min',
+    Icon: MicIcon,
+    tone: 'info',
+  },
+  {
     id: 'speed',
     title: 'Speed round',
     blurb: '45 seconds, combo multiplier, one miss resets the streak.',
@@ -70,7 +79,7 @@ export function GamesHub() {
   const { gameId } = useParams();
   const navigate = useNavigate();
   const reduced = useReducedMotion();
-  const exit = () => navigate('/play');
+  const exit = () => navigate('/app/play');
 
   return (
     <AnimatePresence mode="wait">
@@ -117,7 +126,7 @@ export function GamesHub() {
                   key={game.id}
                   variants={reduced ? staticVariants : riseIn}
                   whileHover={reduced ? undefined : { y: -3 }}
-                  onClick={() => navigate(`/play/${game.id}`)}
+                  onClick={() => navigate(game.id === 'lab' ? '/app/lab' : `/app/play/${game.id}`)}
                   className="group cursor-pointer text-left"
                 >
                   <Card className="h-full transition-colors duration-200 group-hover:border-line-strong">

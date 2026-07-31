@@ -8,6 +8,7 @@ import { cn } from '../lib/cn';
 import { speak } from '../lib/speech';
 import { useStore } from '../store';
 import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { playClick } from '../lib/audio';
 
 const ROUNDS = 5;
 
@@ -134,7 +135,12 @@ export function SentenceBuilder({ onExit }: { onExit: () => void }) {
                 key={id}
                 layoutId={reduced ? undefined : id}
                 transition={spring.soft}
-                onClick={() => !checked && setPlaced((p) => p.filter((x) => x !== id))}
+                onClick={() => {
+                  if (!checked) {
+                    playClick();
+                    setPlaced((p) => p.filter((x) => x !== id));
+                  }
+                }}
                 disabled={!!checked}
                 className="min-h-[44px] cursor-pointer rounded-lg bg-primary/15 px-3 text-body font-medium text-fg hairline border-primary/35 disabled:cursor-default"
               >
@@ -153,7 +159,12 @@ export function SentenceBuilder({ onExit }: { onExit: () => void }) {
                 key={p.id}
                 layoutId={reduced ? undefined : p.id}
                 transition={spring.soft}
-                onClick={() => !checked && setPlaced((prev) => [...prev, p.id])}
+                onClick={() => {
+                  if (!checked) {
+                    playClick();
+                    setPlaced((prev) => [...prev, p.id]);
+                  }
+                }}
                 disabled={!!checked}
                 className="min-h-[44px] cursor-pointer rounded-lg bg-elevated px-3 text-body hairline transition-colors hover:border-line-strong disabled:cursor-default disabled:opacity-40"
               >
@@ -207,11 +218,11 @@ export function SentenceBuilder({ onExit }: { onExit: () => void }) {
 
       <div className="mt-6 flex gap-2.5">
         {!checked ? (
-          <Button block size="lg" onClick={check} disabled={placed.length === 0}>
+          <Button block size="lg" onClick={() => { playClick(); check(); }} disabled={placed.length === 0}>
             Check
           </Button>
         ) : (
-          <Button block size="lg" onClick={next}>
+          <Button block size="lg" onClick={() => { playClick(); next(); }}>
             {round + 1 >= sentences.length ? 'See results' : 'Next sentence'}
           </Button>
         )}

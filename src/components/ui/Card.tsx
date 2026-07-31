@@ -12,7 +12,9 @@ type Props = HTMLAttributes<HTMLDivElement> & {
 
 export function Card({ children, className, animate = false, padded = true, ...rest }: Props) {
   const classes = cn(
-    'rounded-panel bg-surface hairline shadow-e1',
+    // No shadow-* utility here: glass-panel carries its own depth plus the lit
+    // top edge in one box-shadow, and a utility would replace both.
+    'rounded-panel glass-panel hover:border-primary/40 transition-colors duration-300',
     padded && 'p-5',
     className,
   );

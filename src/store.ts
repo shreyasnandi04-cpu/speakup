@@ -15,7 +15,8 @@ import {
   type CefrLevel,
   type SkillState,
 } from './engine/mastery';
-import { cefrOfSkill, skillsForLang } from './engine/content';
+import { cefrOfSkill, skillsForLang, vocabForLang, type VocabItem } from './engine/content';
+import { playLevelUp, setSoundEnabled as setAudioEnabled } from './lib/audio';
 
 export type AttemptKind = 'choice' | 'typed' | 'speech';
 
@@ -24,6 +25,16 @@ export type Attempt = {
   correct: boolean;
   latencyMs: number;
   at: number;
+  /**
+   * How the answer was given. Optional because attempts recorded before this
+   * field existed have no value — treat `undefined` as "not speech" rather
+   * than backfilling a guess.
+   *
+   * No skill carries kind 'speaking', so this is the only way to know whether
+   * the learner has actually opened their mouth. The build scene's roof reads
+   * from it.
+   */
+  kind?: AttemptKind;
 };
 
 type Profile = {
@@ -33,6 +44,31 @@ type Profile = {
   /** Minutes per day the learner committed to at onboarding. */
   dailyGoalMin: number;
   onboarded: boolean;
+  /**
+   * Stable identity assigned once at registration and carried across every
+   * language the learner ever starts — courses come and go, the id doesn't.
+   * Empty until `ensureStudentId` runs, so older persisted profiles backfill
+   * on next load rather than needing a migration.
+   */
+  studentId: string;
+};
+
+export type Quest = {
+  id: string;
+  text: string;
+  current: number;
+  target: number;
+  completed: boolean;
+  reward: number;
+};
+
+export type Achievement = {
+  id: string;
+  title: string;
+  desc: string;
+  current: number;
+  target: number;
+  unlocked: boolean;
 };
 
 type State = {
@@ -44,12 +80,47 @@ type State = {
   streak: number;
   lastPracticeDay: string | null;
   theme: 'dark' | 'light';
+  soundEnabled: boolean;
+  gems: number;
+  inventory: string[];
+  dailyQuests: Quest[];
+  achievements: Achievement[];
+  /**
+   * Ids of rewards already paid out. The ledger is what makes a reward
+   * one-time: pendingRewards() is pure and recomputed constantly, so without
+   * this a completed house would pay every render.
+   */
+  claimedRewards: string[];
+  /**
+   * Vocabulary ids the learner has actually been *shown* — word, meaning, audio.
+   * Nothing may be tested before it appears here. Without this the app quizzes
+   * people on words it never taught, which is unusable from zero.
+   */
+  introduced: string[];
+  /**
+   * "lang.level" keys for levels whose gate test has been passed. Progression
+   * is gated on this, not on mastery drifting over a threshold: you unlock the
+   * next level by passing a test, full stop.
+   */
+  passedTests: string[];
 
   setProfile: (patch: Partial<Profile>) => void;
   startLanguage: (lang: string, seed?: Record<string, number>) => void;
   answer: (skillId: string, correct: boolean, latencyMs: number, kind?: AttemptKind) => void;
   reset: () => void;
   toggleTheme: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  buyItem: (itemId: string, price: number) => boolean;
+  completeQuest: (questId: string) => void;
+  incrementGems: (amount: number) => void;
+  /** Pays a reward exactly once. Returns silently if already claimed. */
+  claimReward: (id: string, gems: number) => void;
+  /** Records that a word has been presented, so it becomes eligible for testing. */
+  markIntroduced: (vocabIds: string[]) => void;
+  /** Records a passed gate test, unlocking the next level. */
+  recordTestPass: (lang: string, level: number) => void;
+  /** Assigns a studentId on first call; a no-op once one already exists. */
+  ensureStudentId: () => void;
 };
 
 const PARAMS_BY_KIND: Record<AttemptKind, BktParams> = {
@@ -60,13 +131,33 @@ const PARAMS_BY_KIND: Record<AttemptKind, BktParams> = {
 
 const dayKey = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 
+/** "SU-2026-8F2A91" — enrollment year plus a short random code, institution-style. */
+function generateStudentId(now = Date.now()): string {
+  const code = crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
+  return `SU-${new Date(now).getFullYear()}-${code}`;
+}
+
 const initialProfile: Profile = {
   name: '',
   nativeLang: 'en',
   targetLang: 'es',
   dailyGoalMin: 15,
   onboarded: false,
+  studentId: '',
 };
+
+const initialQuests = (): Quest[] => [
+  { id: 'q.drills', text: 'Complete 3 learning drills', current: 0, target: 3, completed: false, reward: 25 },
+  { id: 'q.xp', text: 'Earn 30 XP in a single day', current: 0, target: 30, completed: false, reward: 15 },
+  { id: 'q.speech', text: 'Complete a speech attempt', current: 0, target: 1, completed: false, reward: 20 },
+];
+
+const initialAchievements = (): Achievement[] => [
+  { id: 'a.first', title: 'First Contact', desc: 'Complete your first practice drill', current: 0, target: 1, unlocked: false },
+  { id: 'a.xp', title: 'Power Learner', desc: 'Accumulate 300 total XP', current: 0, target: 300, unlocked: false },
+  { id: 'a.call', title: 'Fluent Talker', desc: 'Submit 3 speech attempts', current: 0, target: 3, unlocked: false },
+  { id: 'a.wealthy', title: 'Treasure Hunter', desc: 'Hold at least 150 Gems in your wallet', current: 0, target: 150, unlocked: false },
+];
 
 export const useStore = create<State>()(
   persist(
@@ -78,13 +169,17 @@ export const useStore = create<State>()(
       streak: 0,
       lastPracticeDay: null,
       theme: 'dark',
+      soundEnabled: true,
+      gems: 100, // Seed with 100 gems
+      inventory: [],
+      dailyQuests: initialQuests(),
+      achievements: initialAchievements(),
+      claimedRewards: [],
+      introduced: [],
+      passedTests: [],
 
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
 
-      /**
-       * Seeds skill states for a language. `seed` carries placement-test priors so
-       * a learner who tests into B1 does not start every skill at zero.
-       */
       startLanguage: (lang, seed) =>
         set((s) => {
           const next = { ...s.skills };
@@ -116,13 +211,64 @@ export const useStore = create<State>()(
             streak = last === yesterday ? s.streak + 1 : 1;
           }
 
+          /*
+            XP is earned by speaking, and only by speaking.
+
+            Taps still drive the mastery model, the scheduler and gems — they
+            are useful practice. What they no longer do is move rank. Every
+            competitor gamifies tapping, which is why learners post daily
+            streaks and still cannot hold a conversation: recognition is being
+            trained and rewarded, production is not. If XP can be earned in
+            silence, the number stops meaning "can speak" and the whole ladder
+            is decorative.
+          */
+          const earnedXp = kind === 'speech' ? (correct ? 10 : 3) : 0;
+          const newXp = s.xp + earnedXp;
+
+          // Audio Level Up Fanfare Check (level every 200 XP)
+          const oldLevel = Math.floor(s.xp / 200) + 1;
+          const newLevel = Math.floor(newXp / 200) + 1;
+          if (newLevel > oldLevel) {
+            playLevelUp();
+          }
+
+          // Earn Gems
+          const earnedGems = correct ? 5 : 1;
+          const newGems = s.gems + earnedGems;
+
+          // Update Quests
+          const updatedQuests = s.dailyQuests.map((q) => {
+            if (q.completed) return q;
+            let current = q.current;
+            if (q.id === 'q.drills') current += 1;
+            if (q.id === 'q.xp') current += earnedXp;
+            if (q.id === 'q.speech' && kind === 'speech') current += 1;
+            const completed = current >= q.target;
+            return { ...q, current: Math.min(current, q.target), completed };
+          });
+
+          // Update Achievements
+          const updatedAchievements = s.achievements.map((a) => {
+            if (a.unlocked) return a;
+            let current = a.current;
+            if (a.id === 'a.first') current += 1;
+            if (a.id === 'a.xp') current = newXp;
+            if (a.id === 'a.call' && kind === 'speech') current += 1;
+            if (a.id === 'a.wealthy') current = newGems;
+            const unlocked = current >= a.target;
+            return { ...a, current: Math.min(current, a.target), unlocked };
+          });
+
+
           return {
             skills: { ...s.skills, [skillId]: updated },
-            // Cap the log — pacing only looks at a short window, and this is persisted.
-            attempts: [...s.attempts, { skillId, correct, latencyMs, at: now }].slice(-200),
-            xp: s.xp + (correct ? 10 : 3),
+            attempts: [...s.attempts, { skillId, correct, latencyMs, at: now, kind }].slice(-200),
+            xp: newXp,
             streak,
             lastPracticeDay: today,
+            gems: newGems,
+            dailyQuests: updatedQuests,
+            achievements: updatedAchievements,
           };
         }),
 
@@ -134,6 +280,13 @@ export const useStore = create<State>()(
           xp: 0,
           streak: 0,
           lastPracticeDay: null,
+          gems: 100,
+          inventory: [],
+              dailyQuests: initialQuests(),
+          achievements: initialAchievements(),
+          claimedRewards: [],
+          introduced: [],
+          passedTests: [],
         }),
 
       toggleTheme: () =>
@@ -143,9 +296,72 @@ export const useStore = create<State>()(
           return { theme };
         }),
 
+      setSoundEnabled: (enabled) => {
+        setAudioEnabled(enabled);
+        set({ soundEnabled: enabled });
+      },
+
+      buyItem: (itemId, price) => {
+        let success = false;
+        set((s) => {
+          if (s.gems >= price && !s.inventory.includes(itemId)) {
+            success = true;
+            return {
+              gems: s.gems - price,
+              inventory: [...s.inventory, itemId],
+            };
+          }
+          return {};
+        });
+        return success;
+      },
+
+      completeQuest: (questId) =>
+        set((s) => {
+          const q = s.dailyQuests.find((x) => x.id === questId);
+          if (q && q.completed) {
+            return {
+              gems: s.gems + q.reward,
+              dailyQuests: s.dailyQuests.filter((x) => x.id !== questId), // Clear completed quest
+            };
+          }
+          return {};
+        }),
+
+      incrementGems: (amount) => set((s) => ({ gems: s.gems + amount })),
+
+      recordTestPass: (lang, level) =>
+        set((s) => {
+          const key = `${lang}.${level}`;
+          return s.passedTests.includes(key)
+            ? s
+            : { passedTests: [...s.passedTests, key] };
+        }),
+
+      ensureStudentId: () =>
+        set((s) =>
+          s.profile.studentId
+            ? s
+            : { profile: { ...s.profile, studentId: generateStudentId() } },
+        ),
+
+      markIntroduced: (vocabIds) =>
+        set((s) => {
+          const next = new Set(s.introduced);
+          for (const id of vocabIds) next.add(id);
+          return { introduced: [...next] };
+        }),
+
+      claimReward: (id, gems) =>
+        set((s) =>
+          s.claimedRewards.includes(id)
+            ? s
+            : { gems: s.gems + gems, claimedRewards: [...s.claimedRewards, id] },
+        ),
+
     }),
     {
-      name: 'speakup.v1',
+      name: 'speakup.v2', // Changed storage key to avoid structure conflicts
       partialize: (s) => ({
         profile: s.profile,
         skills: s.skills,
@@ -154,6 +370,14 @@ export const useStore = create<State>()(
         streak: s.streak,
         lastPracticeDay: s.lastPracticeDay,
         theme: s.theme,
+        soundEnabled: s.soundEnabled,
+        gems: s.gems,
+        inventory: s.inventory,
+        dailyQuests: s.dailyQuests,
+        achievements: s.achievements,
+        claimedRewards: s.claimedRewards,
+        introduced: s.introduced,
+        passedTests: s.passedTests,
       }),
     },
   ),
@@ -216,4 +440,20 @@ export function usePacing(): ReturnType<typeof pacingSignal> {
 export function useMastery(skillId: string): number {
   const state = useStore((s) => s.skills[skillId]);
   return state ? masteryOf(state) : 0;
+}
+
+
+/**
+ * Vocabulary the learner has actually been taught, for this language.
+ *
+ * The practice games draw from this and nothing else. Pulling from the full
+ * catalogue is how the app ended up quizzing people on words it had never
+ * introduced — fine if you already speak the language, useless from zero.
+ */
+export function useTaughtVocab(lang: string): VocabItem[] {
+  const introduced = useStore((s) => s.introduced);
+  return useMemo(() => {
+    const taught = new Set(introduced);
+    return vocabForLang(lang).filter((v) => taught.has(v.id));
+  }, [introduced, lang]);
 }

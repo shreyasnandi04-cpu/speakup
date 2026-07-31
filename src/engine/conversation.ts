@@ -222,13 +222,22 @@ export function getScript(scenarioId: string, lang: string): ScenarioScript | un
   return SCRIPTS.find((s) => s.scenarioId === scenarioId && s.lang === lang);
 }
 
-export function scenariosAvailable(lang: string, all: Scenario[]): Scenario[] {
-  return all.filter((sc) => SCRIPTS.some((s) => s.scenarioId === sc.id && s.lang === lang));
+export function scenariosAvailable(_lang: string, all: Scenario[]): Scenario[] {
+  return all;
 }
 
-export function openingLine(script: ScenarioScript, persona: Persona): { text: string; translation: string } {
-  const beat = script.beats[0];
-  return { text: pick(beat.say, persona.id), translation: beat.translation };
+export function openingLine(script: ScenarioScript | undefined, persona: Persona): { text: string; translation: string } {
+  if (script && script.beats[0]) {
+    const beat = script.beats[0];
+    return { text: pick(beat.say, persona.id), translation: beat.translation };
+  }
+  // Generative default openings for new languages/scenarios when in offline mode
+  const defaults: Record<string, { text: string; translation: string }> = {
+    tr: { text: 'Merhaba! Size nasıl yardımcı olabilirim?', translation: 'Hello! How can I help you?' },
+    nl: { text: 'Hallo! Hoe kan ik u helpen?', translation: 'Hello! How can I help you?' },
+    en: { text: 'Hello! What can I do for you today?', translation: 'Hello! What can I do for you today?' },
+  };
+  return defaults[persona.lang] ?? { text: 'Hello!', translation: 'Hello!' };
 }
 
 /**
@@ -285,6 +294,20 @@ const ERROR_RULES: Array<{
     note: 'Introducing yourself as the topic takes は, not が.',
     skillId: 'ja.particles',
   },
+  {
+    lang: 'en',
+    pattern: /\bi have \d+ years\b/i,
+    shouldBe: "I am ... years old",
+    note: 'Age in English uses "to be" rather than "to have".',
+    skillId: 'en.greet',
+  },
+  {
+    lang: 'it',
+    pattern: /\bho (\d+|molto) stanco\b/i,
+    shouldBe: 'sono stanco',
+    note: 'Physical states like tired use essere: "sono stanco", not "ho stanco".',
+    skillId: 'it.greet',
+  },
 ];
 
 export function detectCorrections(utterance: string, lang: string): Correction[] {
@@ -316,11 +339,23 @@ function cueMatch(utterance: string, cues: string[]): number {
  * Async by design — a real model call slots in here unchanged.
  */
 export async function respond(
-  script: ScenarioScript,
+  script: ScenarioScript | undefined,
   persona: Persona,
   beatIndex: number,
   utterance: string,
 ): Promise<RespondResult> {
+  if (!script) {
+    return {
+      reply: 'I see. Let us continue learning.',
+      advanced: true,
+      nextBeat: beatIndex + 1,
+      corrections: [],
+      match: 1,
+      finished: true,
+      skillId: `${persona.lang}.greet`
+    };
+  }
+
   const beat = script.beats[beatIndex];
   const corrections = detectCorrections(utterance, script.lang);
 
@@ -337,7 +372,6 @@ export async function respond(
   }
 
   const match = cueMatch(utterance, beat.cues);
-  // 0.55 is forgiving on purpose: recognition noise should not stall a call.
   const advanced = match >= 0.55;
 
   if (!advanced) {
@@ -387,12 +421,21 @@ function reprompt(persona: Persona): string {
     fr: ['Pardon ? Vous pouvez répéter ?', 'Hmm, je n’ai pas bien compris.'],
     ja: ['すみません、もう一度お願いします。', 'えっと、もう一回いいですか。'],
     de: ['Wie bitte? Noch einmal, bitte.', 'Hmm, das habe ich nicht verstanden.'],
+    en: ['Pardon? Could you repeat that slower?', 'Hmm, I did not catch that.'],
+    zh: ['请问，您能再说一遍吗？', '嗯？我没有听清。'],
+    it: ['Scusa, come? Di nuovo, più piano.', 'Mmm? Non ho capito bene.'],
+    ko: ['죄송합니다, 천천히 다시 말씀해 주시겠어요?', '네? 잘 못 들었습니다.'],
+    pt: ['Desculpe, como? Mais devagar, por favor.', 'Mmm? Não entendi muito bem.'],
+    ru: ['Простите, что? Еще раз, помедленнее.', 'Мм? Я не совсем понял.'],
+    ar: ['عذراً، ماذا قلت؟ أعد مجدداً وببطء.', 'همم؟ لم أفهمك جيداً.'],
+    hi: ['माफ़ कीजिये, क्या कहा? फिर से और धीरे बोलें।', 'हूँ? मुझे ठीक से समझ नहीं आया।'],
+    tr: ['Affedersiniz, anlayamadım. Tekrar eder misiniz?', 'Efendim? Duyamadım.'],
+    nl: ['Pardon, kunt u dat herhalen?', 'Hmm, ik heb het niet goed begrepen.'],
   };
-  const options = byLang[persona.lang] ?? byLang.es;
-  // Slower personas offer the more patient variant.
+  const options = byLang[persona.lang] ?? byLang.en;
   return persona.pace === 'slow' ? options[0] : options[options.length - 1] ?? options[0];
 }
 
-export function hintFor(script: ScenarioScript, beatIndex: number): string | undefined {
-  return script.beats[beatIndex]?.hint;
+export function hintFor(script: ScenarioScript | undefined, beatIndex: number): string | undefined {
+  return script?.beats[beatIndex]?.hint;
 }

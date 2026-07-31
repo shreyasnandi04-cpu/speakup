@@ -1,11 +1,14 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { type ReactNode, useState, useEffect } from 'react';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { CloseIcon, SparkIcon } from '../components/ui/Icons';
 import { ProgressRing } from '../components/ui/ProgressRing';
 import { duration, ease, popIn, staticVariants } from '../design/motion';
+import { Confetti } from '../components/ui/Confetti';
+import { playSuccess, playFailure } from '../lib/audio';
 
 export type GameResult = {
   correct: number;
@@ -74,6 +77,17 @@ export function ResultsPanel({
 }) {
   const reduced = useReducedMotion();
   const accuracy = result.total ? result.correct / result.total : 0;
+  const [showConfetti, setShowConfetti] = useState(false);
+
+  useEffect(() => {
+    // Play celebratory sound and confetti if accuracy is good (70%+)
+    if (accuracy >= 0.7) {
+      setShowConfetti(true);
+      playSuccess();
+    } else {
+      playFailure();
+    }
+  }, [accuracy]);
 
   return (
     <motion.div
@@ -82,6 +96,8 @@ export function ResultsPanel({
       animate="show"
       className="flex flex-col items-center gap-5 py-8 text-center"
     >
+      <Confetti active={showConfetti} onComplete={() => setShowConfetti(false)} />
+
       <ProgressRing value={accuracy} size={112} stroke={8} label="Accuracy" tone={accuracy > 0.7 ? 'mastery' : 'primary'} />
 
       <div>
@@ -123,16 +139,28 @@ export function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
+/**
+ * Shown when practice has nothing to draw on. Since games now replay only words
+ * the course has taught, "empty" almost always means "you have not done a lesson
+ * yet" — so it points at the path rather than at another game.
+ */
 export function EmptyGame({ onExit }: { onExit: () => void }) {
+  const navigate = useNavigate();
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-center">
-      <p className="text-body font-medium">Not enough material for this mode yet</p>
+      <p className="text-body font-medium">No words to practise yet</p>
       <p className="max-w-sm text-label text-fg-muted">
-        This language does not have enough items loaded for this game. Try another mode.
+        Practice replays words you have already been taught. Complete a lesson on the path and
+        they will show up here.
       </p>
-      <Button size="sm" variant="secondary" onClick={onExit}>
-        Back to games
-      </Button>
+      <div className="mt-1 flex flex-wrap justify-center gap-2.5">
+        <Button size="sm" onClick={() => navigate('/app/path')}>
+          Go to the path
+        </Button>
+        <Button size="sm" variant="secondary" onClick={onExit}>
+          Back to games
+        </Button>
+      </div>
     </div>
   );
 }

@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { ClockIcon, SparkIcon } from '../components/ui/Icons';
 import { answerFeedback, popIn, spring, staticVariants } from '../design/motion';
-import { vocabForLang, type VocabItem } from '../engine/content';
+import { type VocabItem } from '../engine/content';
 import { cn } from '../lib/cn';
-import { useStore } from '../store';
+import { useStore, useTaughtVocab } from '../store';
 import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
 
 const ROUND_SECONDS = 45;
@@ -19,6 +19,7 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
   const reduced = useReducedMotion();
   const targetLang = useStore((s) => s.profile.targetLang);
   const answer = useStore((s) => s.answer);
+  const taught = useTaughtVocab(targetLang);
 
   const [seed, setSeed] = useState(0);
   const [running, setRunning] = useState(false);
@@ -33,20 +34,20 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
   const shownAt = useRef(Date.now());
 
   const deck = useMemo(() => {
-    const pool = vocabForLang(targetLang);
+    const pool = taught;
     // Repeat the pool so a fast player never runs out mid-round.
     return [...shuffle(pool), ...shuffle(pool), ...shuffle(pool)];
-  }, [targetLang, seed]);
+  }, [taught, seed]);
 
   const current: VocabItem | undefined = deck[index];
 
   const options = useMemo(() => {
     if (!current) return [];
-    const wrong = shuffle(vocabForLang(targetLang).filter((v) => v.id !== current.id))
+    const wrong = shuffle(taught.filter((v) => v.id !== current.id))
       .slice(0, 3)
       .map((v) => v.translation);
     return shuffle([current.translation, ...wrong]);
-  }, [current, targetLang]);
+  }, [current, taught]);
 
   useEffect(() => {
     if (!running) return;

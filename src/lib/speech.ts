@@ -293,6 +293,53 @@ const ARTICULATION_TIPS: Record<string, string> = {
   ɕ: 'Between "sh" and "s", tongue flat and forward.',
   ɴ: 'A nasal held at the back of the mouth — do not resolve it into "n".',
   tʃ: 'Start with a "t" and release directly into "sh".',
+
+  // English
+  θ: 'Tongue tip lightly between teeth, unvoiced — blow air out (like "th" in "think").',
+  æ: 'Lower your jaw and flatten your tongue — like the short "a" in "cat".',
+  ʌ: 'Relax your mouth, tongue in the center — like the short "u" in "cup".',
+  ɜː: 'Pull the tongue back, curl the sides up slightly — like the "er" in "bird".',
+  ʃ: 'Raise tongue sides against back teeth, blow — like the "sh" in "shoe".',
+  ʒ: 'Voiced "sh" — vibrate your throat while saying "sh" (like "s" in "measure").',
+
+  // Mandarin Chinese
+  tɕ: 'Pinyin "j" — place tongue flat behind lower teeth, release with light friction.',
+  tɕʰ: 'Pinyin "q" — place tongue flat behind lower teeth, release with a strong puff of air.',
+  ʈʂ: 'Pinyin "zh" — curl your tongue tip back against the roof of the mouth, release without air.',
+  ʈʂʰ: 'Pinyin "ch" — curl your tongue tip back, release with a strong puff of air.',
+  ʂ: 'Pinyin "sh" — curl your tongue tip back, let the air flow over it.',
+  ʐ: 'Pinyin "r" — curl your tongue tip back and vibrate your throat (like "z" in "seizure").',
+
+  // Korean
+  p͈: 'Double "bb" (ㅃ) — tighten your lips before releasing them, with no puff of air.',
+  t͈: 'Double "dd" (ㄸ) — press your tongue firmly against teeth ridge, release tense with no air.',
+  k͈: 'Double "gg" (ㄲ) — tense your throat, release back of tongue with no air.',
+  s͈: 'Double "ss" (ㅆ) — whistle air through a very tight, tense tongue position.',
+  tɕ͈: 'Double "jj" (ㅉ) — press tongue flat, build pressure, release tense with no air.',
+
+  // Russian
+  ɨ: 'Russian "y" (ы) — pull your tongue back as if saying "oo" but keep your lips unrounded like "ee".',
+  x: 'Friction sound at the back of the mouth, like clearing your throat.',
+  rʲ: 'Soft trilled "r" — trill your tongue while keeping it flat and high against your palate.',
+  ts: 'Release a "t" directly into an "s" sound.',
+
+  // Arabic
+  ħ: 'Constrict your deep throat (pharynx) to create a clean, heavy breathing sound.',
+  ʕ: 'Squeeze the muscles in the lower throat (pharynx) to create a deep, choked sound.',
+  q: 'Produce a "k" click from the very back of the mouth (uvular).',
+  sˤ: 'Emphatic "s" — raise the back of your tongue to make the sound darker and deeper.',
+  dˤ: 'Emphatic "d" — broaden your tongue against upper teeth, making the sound thick.',
+  tˤ: 'Emphatic "t" — press tongue flat against teeth, making a heavy "t".',
+  ðˤ: 'Emphatic "th" — place tongue tip between teeth, make the sound dark and heavy.',
+
+  // Hindi
+  ʈ: 'Retroflex "t" (ट) — curl your tongue tip back to touch the roof of your mouth.',
+  ɖ: 'Retroflex "d" (ड) — curl your tongue tip back and tap the roof of your mouth.',
+  pʰ: 'Aspirated "ph" (फ) — release lips with a strong, sudden burst of air.',
+  tʰ: 'Aspirated "th" (थ) — tongue behind teeth, release with a strong burst of air.',
+  kʰ: 'Aspirated "kh" (ख) — release from back of throat with a strong burst of air.',
+  ɡʰ: 'Aspirated "gh" (घ) — voiced "g" accompanied by a heavy sigh/breath from the throat.',
+  dʰ: 'Aspirated "dh" (ध) — voiced "d" accompanied by a heavy sigh/breath from the throat.',
 };
 
 /**

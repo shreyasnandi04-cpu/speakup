@@ -4,11 +4,12 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { CheckIcon, SpeakerIcon } from '../components/ui/Icons';
 import { answerFeedback, spring, staticVariants } from '../design/motion';
-import { languageByCode, vocabForLang, type VocabItem } from '../engine/content';
+import { languageByCode, type VocabItem } from '../engine/content';
 import { cn } from '../lib/cn';
 import { speak, stopSpeaking } from '../lib/speech';
-import { useStore } from '../store';
+import { useStore, useTaughtVocab } from '../store';
 import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { playClick } from '../lib/audio';
 
 const ROUNDS = 6;
 
@@ -22,6 +23,7 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
   const targetLang = useStore((s) => s.profile.targetLang);
   const answer = useStore((s) => s.answer);
   const locale = languageByCode(targetLang).locale;
+  const taught = useTaughtVocab(targetLang);
 
   const [seed, setSeed] = useState(0);
   const [round, setRound] = useState(0);
@@ -33,18 +35,18 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
   const startedAt = useRef(Date.now());
 
   const items = useMemo(
-    () => shuffle(vocabForLang(targetLang)).slice(0, ROUNDS),
-    [targetLang, seed],
+    () => shuffle(taught).slice(0, ROUNDS),
+    [taught, seed],
   );
   const current: VocabItem | undefined = items[round];
 
   const options = useMemo(() => {
     if (!current) return [];
-    const wrong = shuffle(vocabForLang(targetLang).filter((v) => v.id !== current.id))
+    const wrong = shuffle(taught.filter((v) => v.id !== current.id))
       .slice(0, 3)
       .map((v) => v.translation);
     return shuffle([current.translation, ...wrong]);
-  }, [current, targetLang]);
+  }, [current, taught]);
 
   const play = useCallback(
     (rate: number) => {
@@ -128,6 +130,7 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
       <div className="flex flex-col items-center gap-6">
         <motion.button
           onClick={() => {
+            playClick();
             setReplays((r) => r + 1);
             play(0.9);
           }}
@@ -155,10 +158,10 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
         </motion.button>
 
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => { setReplays((r) => r + 1); play(0.6); }}>
+          <Button variant="ghost" size="sm" onClick={() => { playClick(); setReplays((r) => r + 1); play(0.6); }}>
             Slower
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => { setReplays((r) => r + 1); play(0.9); }}>
+          <Button variant="ghost" size="sm" onClick={() => { playClick(); setReplays((r) => r + 1); play(0.9); }}>
             Replay
           </Button>
         </div>
@@ -192,7 +195,10 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
                 key={opt}
                 variants={reduced ? staticVariants : answerFeedback}
                 animate={state === 'wrong' ? 'wrong' : state === 'correct' ? 'correct' : 'idle'}
-                onClick={() => choose(opt)}
+                onClick={() => {
+                  playClick();
+                  choose(opt);
+                }}
                 disabled={!!picked}
                 className={cn(
                   'flex min-h-[56px] items-center justify-between gap-2 rounded-card px-4 text-left',
