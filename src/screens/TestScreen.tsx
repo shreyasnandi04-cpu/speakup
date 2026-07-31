@@ -16,6 +16,7 @@ import {
   promptFor,
   SPOKEN_PASS_MARK,
   TEST_PASS_MARK,
+  type Test,
   type TestQuestion,
 } from '../engine/test';
 import { cn } from '../lib/cn';
@@ -50,7 +51,22 @@ export function TestScreen() {
     [tower.floors, level],
   );
 
-  const test = useMemo(() => (floor ? buildTest(floor, targetLang) : null), [floor, targetLang]);
+  /*
+    An exam must not change once it has begun.
+
+    `floor` is recomputed whenever `skills` changes — and submitting answers
+    changes `skills` — so a useMemo keyed on `floor` rebuilt the entire test
+    (new random questions) the instant you pressed Submit. Every stored answer
+    was keyed to a question id that no longer existed, so a correct paper graded
+    as all-wrong. Freeze the built test once per (language, level) instead: the
+    same ten questions you sat are the ten that get graded.
+  */
+  const frozen = useRef<{ key: string; test: Test | null } | null>(null);
+  const testKey = `${targetLang}.${level}`;
+  if (!frozen.current || frozen.current.key !== testKey) {
+    frozen.current = { key: testKey, test: floor ? buildTest(floor, targetLang) : null };
+  }
+  const test = frozen.current.test;
 
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
