@@ -15,12 +15,7 @@ import { TestScreen } from './screens/TestScreen';
 import { useStore } from './store';
 
 // Import Public Marketing Screens
-import { LandingPage } from './screens/marketing/LandingPage';
 import { LanguagesCatalog } from './screens/marketing/LanguagesCatalog';
-import { HowItCompares } from './screens/marketing/HowItCompares';
-import { Pricing } from './screens/marketing/Pricing';
-import { CertificationInfo } from './screens/marketing/CertificationInfo';
-import { AboutCareers } from './screens/marketing/AboutCareers';
 
 /** Nav depth per route — drives whether a transition slides forward or back. */
 const DEPTH: Record<string, number> = {
@@ -63,12 +58,8 @@ export default function App() {
   return (
     <Routes>
       {/* Public Marketing Routes */}
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="/languages" element={<LanguagesCatalog />} />
-      <Route path="/compare" element={<HowItCompares />} />
-      <Route path="/pricing" element={<Pricing />} />
-      <Route path="/certification" element={<CertificationInfo />} />
-      <Route path="/about" element={<AboutCareers />} />
 
       {/* Onboarding Flow */}
       <Route
@@ -124,7 +115,7 @@ export default function App() {
       />
 
       {/* Fallback to marketing home */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
   );
 }
