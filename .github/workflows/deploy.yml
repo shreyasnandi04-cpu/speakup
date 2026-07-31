@@ -34,7 +34,11 @@ jobs:
         run: npx tsc --noEmit -p tsconfig.app.json
 
       - name: Build
+        # Pages serves under /<repo>/, so the build needs that prefix. Vercel
+        # (and local) build with no BASE_PATH and serve at the domain root.
         run: npm run build
+        env:
+          BASE_PATH: /speakup/
 
       # SpeakUp uses client-side routing. GitHub Pages has no server to rewrite
       # unknown paths to the SPA shell, so a refresh on /speakup/path would 404.
