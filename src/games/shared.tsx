@@ -77,6 +77,9 @@ export function ResultsPanel({
 }) {
   const reduced = useReducedMotion();
   const accuracy = result.total ? result.correct / result.total : 0;
+  // Games bank gems (via answer(): 5 per correct, 1 per miss), not XP — XP is
+  // reserved for speaking. Show what was actually earned so the number is real.
+  const gemsEarned = result.correct * 5 + (result.total - result.correct);
   const [showConfetti, setShowConfetti] = useState(false);
 
   useEffect(() => {
@@ -116,7 +119,7 @@ export function ResultsPanel({
       </div>
 
       <Badge tone="primary" icon={<SparkIcon size={13} />}>
-        +{result.xp} XP
+        +{gemsEarned} 💎 gems
       </Badge>
 
       <div className="flex flex-wrap justify-center gap-2.5">
@@ -154,7 +157,7 @@ export function EmptyGame({ onExit }: { onExit: () => void }) {
         they will show up here.
       </p>
       <div className="mt-1 flex flex-wrap justify-center gap-2.5">
-        <Button size="sm" onClick={() => navigate('/app/path')}>
+        <Button size="sm" onClick={() => navigate('/app')}>
           Go to the path
         </Button>
         <Button size="sm" variant="secondary" onClick={onExit}>

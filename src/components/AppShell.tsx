@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { spring } from '../design/motion';
 import { LANGUAGES, languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
@@ -20,7 +20,7 @@ import {
   SparkIcon,
   SunIcon,
   SettingsIcon,
-  TownIcon,
+  UserIcon,
 } from './ui/Icons';
 
 type NavItem = {
@@ -34,24 +34,25 @@ type NavItem = {
   the bottom bar. Sidebar-only items were unreachable on mobile except via a
   card buried on another screen, which is how /app/lab ended up orphaned.
 
+    Profile  how am I doing overall   (identity anchor, pinned to the top)
     Learn    what do I do next        (the road map)
     Tests    what unlocks the next    (the gate exams)
     Practice how do I drill           (games + pronunciation lab)
     Call     can I actually speak
     Tower    what have I built
-    Profile  how am I doing overall
 */
 const NAV: NavItem[] = [
+  { to: '/app/profile', label: 'Profile', Icon: UserIcon },
   { to: '/app', label: 'Learn', Icon: HomeIcon },
   { to: '/app/tests', label: 'Tests', Icon: ExamIcon },
   { to: '/app/play', label: 'Practice', Icon: GameIcon },
   { to: '/app/call', label: 'Call', Icon: CallIcon },
   { to: '/app/build', label: 'Tower', Icon: BuildingIcon },
-  { to: '/app/profile', label: 'Profile', Icon: TownIcon },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const streak = useStore((s) => s.streak);
   const xp = useStore((s) => s.xp);
   const targetLang = useStore((s) => s.profile.targetLang);
@@ -64,6 +65,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isShopOpen, setIsShopOpen] = useState(false);
   const lang = languageByCode(targetLang);
+
+  const handleLanguageChange = (next: string) => {
+    startLanguage(next);
+    // Switching language — even mid-lesson or mid-test — should land on the new
+    // language's path, not a stale /app/lesson|test route for the old one.
+    navigate('/app');
+  };
 
   // Backfills a studentId for any profile that reached the app before this
   // field existed — everyone else already got one at registration.
@@ -103,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <StatRow streak={streak} xp={xp} onShopOpen={() => setIsShopOpen(true)} />
             <div className="flex flex-col gap-1.5">
               <span className="text-micro text-fg-subtle px-1 font-medium">Language</span>
-              <LanguageSelector targetLang={targetLang} onChange={startLanguage} />
+              <LanguageSelector targetLang={targetLang} onChange={handleLanguageChange} />
             </div>
             <div className="flex gap-2">
               <ThemeToggle theme={theme} onToggle={toggleTheme} className="flex-1" />
@@ -118,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Brand compact />
             <div className="flex items-center gap-2">
               <StatRow streak={streak} xp={xp} compact onShopOpen={() => setIsShopOpen(true)} />
-              <LanguageSelector targetLang={targetLang} onChange={startLanguage} compact />
+              <LanguageSelector targetLang={targetLang} onChange={handleLanguageChange} compact />
               <ThemeToggle theme={theme} onToggle={toggleTheme} compact />
               <SettingsToggle onClick={() => setIsSettingsOpen(true)} compact />
             </div>

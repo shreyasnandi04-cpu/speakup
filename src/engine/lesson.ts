@@ -49,7 +49,7 @@ export function buildLesson(floor: Floor, introduced: string[]): Lesson {
   const known = words.filter((w) => introducedSet.has(w.id));
 
   // Distractor pool: the whole floor, so options stay on-topic.
-  const pool = words.length >= 4 ? words : words;
+  const pool = words;
 
   const steps: LessonStep[] = [];
 
@@ -70,9 +70,29 @@ export function buildLesson(floor: Floor, introduced: string[]): Lesson {
     steps.push({ kind: 'produce', item, options: optionsFor(item, pool, 'term') });
   }
 
-  // Review anything already known on this floor, audio-first.
-  for (const item of shuffle(known).slice(0, 4)) {
-    steps.push({ kind: 'listen', item, options: optionsFor(item, pool, 'translation') });
+  /*
+    Review known words. On a fresh lesson these are just a light audio warm-up,
+    but on a *revisit* (nothing new to teach — e.g. the "Revise" button, or
+    re-studying after failing the level test) this IS the whole lesson, so it
+    must be a real recall + produce + listen review rather than four audio
+    prompts. Without this, revising a completed level collapsed to <=4 questions.
+  */
+  const isRevision = newWords.length === 0;
+  const reviewWords = shuffle(known).slice(0, isRevision ? 8 : 4);
+  if (isRevision) {
+    for (const item of reviewWords) {
+      steps.push({ kind: 'recall', item, options: optionsFor(item, pool, 'translation') });
+    }
+    for (const item of reviewWords) {
+      steps.push({ kind: 'produce', item, options: optionsFor(item, pool, 'term') });
+    }
+    for (const item of shuffle(known).slice(0, 4)) {
+      steps.push({ kind: 'listen', item, options: optionsFor(item, pool, 'translation') });
+    }
+  } else {
+    for (const item of reviewWords) {
+      steps.push({ kind: 'listen', item, options: optionsFor(item, pool, 'translation') });
+    }
   }
 
   return { level: floor.level, skillIds: floor.skillIds, steps, newWords };

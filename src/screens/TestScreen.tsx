@@ -132,14 +132,20 @@ export function TestScreen() {
     [test, answers],
   );
 
-  if (!test || !floor || floor.locked) {
+  // The test is a gate, not a shortcut: it opens only for an unlocked level
+  // whose lesson has been worked (or a completed level being re-tested). This
+  // holds even against a directly-typed /app/test/N URL.
+  const notStarted = !!floor && !floor.started && !floor.complete;
+  if (!test || !floor || floor.locked || notStarted) {
     return (
       <Card>
         <div className="py-14 text-center">
           <p className="text-body text-fg-muted">
             {floor?.locked
               ? 'This level is locked. Pass the level below to unlock its test.'
-              : 'No test available for this level.'}
+              : notStarted
+                ? "Work this level's lesson first — the test opens once you have."
+                : 'No test available for this level.'}
           </p>
           <Button size="sm" className="mt-4" onClick={() => navigate('/app')}>
             Back to the path

@@ -74,6 +74,17 @@ export function LessonScreen() {
 
   useEffect(() => () => stopSpeaking(), []);
 
+  /*
+    Mark words "introduced" only when the lesson is actually finished — not the
+    instant a teach card is dismissed. Otherwise leaving a lesson early would
+    permanently flag words as taught (with zero practice), and every later visit
+    would skip re-teaching them. markIntroduced dedupes, so this is idempotent.
+  */
+  useEffect(() => {
+    if (done && lesson) markIntroduced(lesson.newWords.map((w) => w.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+
   if (!lesson || !floor) {
     return (
       <Card>
@@ -109,7 +120,6 @@ export function LessonScreen() {
   };
 
   const onTeachNext = () => {
-    if (step?.kind === 'teach') markIntroduced([step.item.id]);
     advance();
   };
 
@@ -183,7 +193,7 @@ export function LessonScreen() {
       {/* Header: progress and exit */}
       <div className="flex items-center gap-3">
         <button
-          onClick={() => navigate('/app/path')}
+          onClick={() => navigate('/app')}
           aria-label="Leave lesson"
           className="grid h-11 w-11 shrink-0 place-items-center rounded-pill text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer"
         >

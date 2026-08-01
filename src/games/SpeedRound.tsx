@@ -39,7 +39,8 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
     return [...shuffle(pool), ...shuffle(pool), ...shuffle(pool)];
   }, [taught, seed]);
 
-  const current: VocabItem | undefined = deck[index];
+  // Wrap the deck so a fast player who exhausts it never hits a blank board.
+  const current: VocabItem | undefined = deck.length ? deck[index % deck.length] : undefined;
 
   const options = useMemo(() => {
     if (!current) return [];
@@ -49,17 +50,23 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
     return shuffle([current.translation, ...wrong]);
   }, [current, taught]);
 
+  // Read the score through a ref so the countdown effect doesn't depend on it —
+  // otherwise every correct answer tore down the pending tick and reset the
+  // current second, letting a hot streak freeze the clock.
+  const scoreRef = useRef(0);
+  scoreRef.current = score;
+
   useEffect(() => {
     if (!running) return;
     if (remaining <= 0) {
       const { correct, total, skills } = tally.current;
-      setResult({ correct, total, xp: score, skillIds: [...skills] });
+      setResult({ correct, total, xp: scoreRef.current, skillIds: [...skills] });
       setRunning(false);
       return;
     }
     const t = window.setTimeout(() => setRemaining((r) => r - 1), 1000);
     return () => window.clearTimeout(t);
-  }, [running, remaining, score]);
+  }, [running, remaining]);
 
   useEffect(() => {
     shownAt.current = Date.now();
@@ -196,7 +203,7 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
         >
           <AnimatePresence mode="wait">
             <motion.p
-              key={current?.id ?? index}
+              key={index}
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduced ? undefined : { opacity: 0, y: -8 }}
