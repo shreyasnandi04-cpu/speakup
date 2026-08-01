@@ -207,11 +207,17 @@ export function PathMap({
               )}
             </motion.button>
 
-            {isMilestone && (
+            {/* Once the level's test is passed the node turns green — spell it out
+                too, so "cleared" reads at a glance and not just as a checkmark. */}
+            {floor.complete ? (
+              <span className="mt-1 whitespace-nowrap text-micro font-bold uppercase tracking-wide text-mastery">
+                Cleared
+              </span>
+            ) : isMilestone ? (
               <span className="mt-1 whitespace-nowrap text-micro font-semibold text-warn">
                 Milestone
               </span>
-            )}
+            ) : null}
           </div>
         );
       })}

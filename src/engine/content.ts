@@ -20,6 +20,11 @@ export type VocabItem = {
   /** Broad IPA — drives the pronunciation lab's phoneme track. */
   ipa: string;
   phonemes: string[];
+  /**
+   * A short example sentence using the word, shown (and spoken) on the teach
+   * card so meaning is learned in context rather than as a bare gloss.
+   */
+  example?: { text: string; translation: string };
 };
 
 export type SentenceItem = {

@@ -21,6 +21,23 @@ import { useStore } from '../store';
  * because a learner who is stuck should be able to look the answer up rather
  * than guess blindly; guessing teaches nothing and poisons the mastery signal.
  */
+
+/**
+ * Blank the word the learner must produce out of an example sentence, so the
+ * hint is a context clue rather than the answer written out. Strips leading
+ * articles/pronouns to find the content word, then blanks it (any casing).
+ */
+function maskExample(text: string, term: string): string {
+  const core = term.replace(/^(der|die|das|den|dem|ein|eine|einen|ich|sich|zum|zur)\s+/i, '').trim();
+  let out = text;
+  for (const w of core.split(/\s+/)) {
+    if (w.length < 3) continue;
+    const esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(esc, 'gi'), '____');
+  }
+  return out;
+}
+
 export function LessonScreen() {
   const { level } = useParams();
   const navigate = useNavigate();
@@ -63,7 +80,9 @@ export function LessonScreen() {
     usedHint.current = false;
     shownAt.current = Date.now();
 
-    if (step && (step.kind === 'teach' || step.kind === 'listen')) {
+    // Teach, listen and recall all play the word — a lesson should be heard, not
+    // just read. Produce is left silent: hearing the word would give the answer.
+    if (step && (step.kind === 'teach' || step.kind === 'listen' || step.kind === 'recall')) {
       const t = window.setTimeout(
         () => void speak(step.item.term, { locale: lang.locale, rate: 0.85 }),
         step.kind === 'teach' ? 420 : 320,
@@ -236,9 +255,22 @@ export function LessonScreen() {
                     </button>
                   ) : (
                     <>
-                      <p className="font-display text-headline">
-                        {step.kind === 'produce' ? step.item.translation : step.item.term}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-display text-headline">
+                          {step.kind === 'produce' ? step.item.translation : step.item.term}
+                        </p>
+                        {step.kind === 'recall' && (
+                          <button
+                            onClick={() =>
+                              void speak(step.item.term, { locale: lang.locale, rate: 0.85 })
+                            }
+                            aria-label="Hear it"
+                            className="grid h-8 w-8 shrink-0 place-items-center rounded-pill text-fg-subtle transition-colors hover:bg-bg hover:text-fg cursor-pointer"
+                          >
+                            <SpeakerIcon size={16} />
+                          </button>
+                        )}
+                      </div>
                       {step.kind === 'recall' && (
                         <p className="font-mono text-micro text-fg-subtle">/{step.item.ipa}/</p>
                       )}
@@ -246,7 +278,12 @@ export function LessonScreen() {
                   )}
                 </div>
 
-                {/* Hint — always available, and honest about its cost. */}
+                {/*
+                  Hint — a clue, not the answer. It shows the word used in an
+                  example sentence (hearable), never the direct translation. On
+                  a "produce" question the target word is blanked so the sentence
+                  can't just be copied. Still counted as needing review.
+                */}
                 <div className="mb-4">
                   {hintOpen ? (
                     <motion.div
@@ -254,14 +291,40 @@ export function LessonScreen() {
                       animate={{ opacity: 1, y: 0 }}
                       className="rounded-card border border-warn/35 bg-warn/10 px-3.5 py-2.5"
                     >
-                      <p className="text-label">
-                        <span className="font-medium">{step.item.term}</span>
-                        <span className="mx-2 text-fg-subtle">→</span>
-                        {step.item.translation}
-                      </p>
-                      <p className="mt-1 text-micro text-fg-subtle">
-                        Counted as needing review, so it comes back sooner.
-                      </p>
+                      {step.item.example ? (
+                        <>
+                          <div className="flex items-start gap-2.5">
+                            <button
+                              onClick={() =>
+                                void speak(step.item.example!.text, { locale: lang.locale, rate: 0.85 })
+                              }
+                              aria-label="Hear the example"
+                              className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-pill bg-warn/20 text-warn cursor-pointer"
+                            >
+                              <SpeakerIcon size={14} />
+                            </button>
+                            <p className="font-display text-label text-fg">
+                              {step.kind === 'produce'
+                                ? maskExample(step.item.example.text, step.item.term)
+                                : step.item.example.text}
+                            </p>
+                          </div>
+                          <p className="mt-1.5 text-micro text-fg-subtle">
+                            An example to jog it — no direct answer. Counted as needing review.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-label">
+                            <span className="font-medium">{step.item.term}</span>
+                            <span className="mx-2 text-fg-subtle">→</span>
+                            {step.item.translation}
+                          </p>
+                          <p className="mt-1 text-micro text-fg-subtle">
+                            Counted as needing review, so it comes back sooner.
+                          </p>
+                        </>
+                      )}
                     </motion.div>
                   ) : (
                     <button
@@ -272,7 +335,7 @@ export function LessonScreen() {
                       className="flex min-h-[44px] items-center gap-2 rounded-pill px-3.5 text-label text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer"
                     >
                       <SparkIcon size={15} />
-                      Show meaning
+                      Need a hint?
                     </button>
                   )}
                 </div>
@@ -352,6 +415,20 @@ function TeachCard({
         <p className="text-micro uppercase tracking-widest text-fg-subtle">Means</p>
         <p className="mt-1 text-title">{item.translation}</p>
       </div>
+
+      {/* The word in a real sentence — meaning learned in context, and hearable. */}
+      {item.example && (
+        <button
+          onClick={() => void speak(item.example!.text, { locale, rate: 0.85 })}
+          className="w-full rounded-card border border-primary/25 bg-primary/8 px-4 py-3 text-left transition-colors hover:border-primary/40 cursor-pointer"
+        >
+          <p className="flex items-center gap-2 text-micro uppercase tracking-widest text-fg-subtle">
+            <SpeakerIcon size={13} /> In a sentence
+          </p>
+          <p className="mt-1 font-display text-lead text-fg">{item.example.text}</p>
+          <p className="mt-0.5 text-label text-fg-muted">{item.example.translation}</p>
+        </button>
+      )}
 
       <Button
         variant="secondary"
