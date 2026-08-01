@@ -103,6 +103,10 @@ type State = {
    * next level by passing a test, full stop.
    */
   passedTests: string[];
+  /** "lang.BAND" keys (e.g. "de.A1") for CEFR bands cleared by a band exam. */
+  clearedBands: string[];
+  /** Consecutive failed attempts per "lang.BAND" band exam. */
+  bandFails: Record<string, number>;
 
   setProfile: (patch: Partial<Profile>) => void;
   startLanguage: (lang: string, seed?: Record<string, number>) => void;
@@ -119,6 +123,10 @@ type State = {
   markIntroduced: (vocabIds: string[]) => void;
   /** Records a passed gate test, unlocking the next level. */
   recordTestPass: (lang: string, level: number) => void;
+  /** Passes a band exam: clears the band and marks every listed level passed. */
+  recordBandPass: (lang: string, band: string, levels: number[]) => void;
+  /** Records a failed band-exam attempt (drives the 3-attempt lockout). */
+  recordBandFail: (lang: string, band: string) => void;
   /** Assigns a studentId on first call; a no-op once one already exists. */
   ensureStudentId: () => void;
 };
@@ -177,6 +185,8 @@ export const useStore = create<State>()(
       claimedRewards: [],
       introduced: [],
       passedTests: [],
+      clearedBands: [],
+      bandFails: {},
 
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
 
@@ -287,6 +297,8 @@ export const useStore = create<State>()(
           claimedRewards: [],
           introduced: [],
           passedTests: [],
+          clearedBands: [],
+          bandFails: {},
         }),
 
       toggleTheme: () =>
@@ -338,6 +350,29 @@ export const useStore = create<State>()(
             : { passedTests: [...s.passedTests, key] };
         }),
 
+      recordBandPass: (lang, band, levels) =>
+        set((s) => {
+          // Test-out: clearing a band marks every level up to it passed, so the
+          // whole tower below it lights up without grinding each level's test.
+          const passed = new Set(s.passedTests);
+          for (const lvl of levels) passed.add(`${lang}.${lvl}`);
+          const bandKey = `${lang}.${band}`;
+          const bands = s.clearedBands.includes(bandKey)
+            ? s.clearedBands
+            : [...s.clearedBands, bandKey];
+          return {
+            passedTests: [...passed],
+            clearedBands: bands,
+            bandFails: { ...s.bandFails, [bandKey]: 0 },
+          };
+        }),
+
+      recordBandFail: (lang, band) =>
+        set((s) => {
+          const bandKey = `${lang}.${band}`;
+          return { bandFails: { ...s.bandFails, [bandKey]: (s.bandFails[bandKey] ?? 0) + 1 } };
+        }),
+
       ensureStudentId: () =>
         set((s) =>
           s.profile.studentId
@@ -378,6 +413,8 @@ export const useStore = create<State>()(
         claimedRewards: s.claimedRewards,
         introduced: s.introduced,
         passedTests: s.passedTests,
+        clearedBands: s.clearedBands,
+        bandFails: s.bandFails,
       }),
     },
   ),

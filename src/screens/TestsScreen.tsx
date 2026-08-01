@@ -7,8 +7,14 @@ import { Card } from '../components/ui/Card';
 import { CheckIcon, ExamIcon, LockIcon } from '../components/ui/Icons';
 import { riseIn, staggerParent, staticVariants } from '../design/motion';
 import { getSkill, languageByCode } from '../engine/content';
-import { CEFR_LABEL, computeTower, floorBand, type Floor } from '../engine/tower';
+import { CEFR_LABEL, CEFR_ORDER, computeTower, floorBand, type Floor } from '../engine/tower';
 import { TEST_PASS_MARK } from '../engine/test';
+import {
+  BAND_MAX_ATTEMPTS,
+  bandExamStatus,
+  bandsWithContent,
+  type BandStatus,
+} from '../engine/bandexam';
 import { cn } from '../lib/cn';
 import { useStore } from '../store';
 
@@ -19,6 +25,21 @@ function statusOf(floor: Floor): Status {
   if (floor.complete) return 'passed';
   if (floor.locked) return 'locked';
   return floor.started ? 'available' : 'not-started';
+}
+
+function bandStatusLabel(status: BandStatus, band: string): string {
+  switch (status) {
+    case 'cleared':
+      return 'passed — everything up to here is cleared';
+    case 'available':
+      return 'ready — pass to clear this whole band';
+    case 'locked-out':
+      return `locked — finish the ${band} lessons to reopen it`;
+    case 'locked':
+      return 'clear a lower band first, or finish this band’s lessons';
+    case 'coming-soon':
+      return 'content coming soon';
+  }
 }
 
 /**
@@ -35,7 +56,19 @@ export function TestsScreen() {
   const targetLang = useStore((s) => s.profile.targetLang);
   const skills = useStore((s) => s.skills);
   const passedTests = useStore((s) => s.passedTests);
+  const clearedBands = useStore((s) => s.clearedBands);
+  const bandFails = useStore((s) => s.bandFails);
+  const introduced = useStore((s) => s.introduced);
   const lang = languageByCode(targetLang);
+
+  // The full CEFR ladder (A1…C2) with each band exam's live status.
+  const bandRows = useMemo(() => {
+    const contentBands = bandsWithContent(targetLang);
+    return CEFR_ORDER.map((band) => ({
+      band,
+      ...bandExamStatus(targetLang, band, { contentBands, clearedBands, bandFails, introduced }),
+    }));
+  }, [targetLang, clearedBands, bandFails, introduced]);
 
   const tower = useMemo(
     () => computeTower(targetLang, skills, passedTests),
@@ -97,7 +130,84 @@ export function TestsScreen() {
         </Card>
       </motion.div>
 
-      {/* Levels grouped into CEFR bands, easy → hard */}
+      {/* Band exams — the test-out layer: clear a whole CEFR level in one exam */}
+      <motion.div variants={reduced ? staticVariants : riseIn}>
+        <Card>
+          <h3 className="text-title">Band exams · test out</h3>
+          <p className="mb-4 mt-1 max-w-2xl text-label text-fg-muted">
+            One harder exam per CEFR level. Pass it and every level up to it clears at once — no need
+            to grind each one. Skip ahead: once a band is cleared you can attempt a higher band
+            directly. Miss an exam {BAND_MAX_ATTEMPTS} times and it locks until you finish that band’s
+            lessons.
+          </p>
+
+          <ul className="flex flex-col gap-2">
+            {bandRows.map((row) => (
+              <li key={row.band}>
+                <div
+                  className={cn(
+                    'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-3.5 py-3 hairline',
+                    row.status === 'cleared'
+                      ? 'border-mastery/30 bg-mastery/8'
+                      : row.status === 'available'
+                        ? 'border-warn/30 bg-warn/8'
+                        : row.status === 'coming-soon'
+                          ? 'bg-elevated opacity-60'
+                          : 'bg-elevated',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'grid h-10 w-10 shrink-0 place-items-center rounded-lg font-display text-label font-bold',
+                      row.status === 'cleared'
+                        ? 'bg-mastery/15 text-mastery'
+                        : row.status === 'available'
+                          ? 'bg-warn/15 text-warn'
+                          : 'bg-bg text-fg-subtle',
+                    )}
+                  >
+                    {row.band}
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-body font-medium">
+                      {CEFR_LABEL[row.band]}
+                      <span className="ml-2 text-micro font-normal text-fg-subtle">
+                        {bandStatusLabel(row.status, row.band)}
+                      </span>
+                    </p>
+                    {row.status === 'available' && row.attemptsLeft !== null && (
+                      <p className="mt-0.5 text-micro text-warn">
+                        {row.attemptsLeft} attempt{row.attemptsLeft === 1 ? '' : 's'} left before it locks
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="shrink-0">
+                    {row.status === 'cleared' && (
+                      <Badge tone="mastery" icon={<CheckIcon size={13} />}>
+                        Cleared
+                      </Badge>
+                    )}
+                    {row.status === 'available' && (
+                      <Button size="sm" onClick={() => navigate(`/app/exam/${row.band}`)}>
+                        Take exam
+                      </Button>
+                    )}
+                    {row.status === 'locked-out' && <Badge tone="warn">Do the lessons</Badge>}
+                    {row.status === 'locked' && (
+                      <Badge icon={<LockIcon size={12} />}>Locked</Badge>
+                    )}
+                    {row.status === 'coming-soon' && <Badge>Coming soon</Badge>}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </motion.div>
+
+      {/* Per-level gate tests, grouped into CEFR bands, easy → hard */}
       <motion.div variants={reduced ? staticVariants : riseIn} className="flex flex-col gap-6">
         {bands.map((band) => (
           <div key={band.band}>

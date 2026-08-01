@@ -13,6 +13,7 @@ import { PathScreen } from './screens/PathScreen';
 import { LessonScreen } from './screens/LessonScreen';
 import { TestScreen } from './screens/TestScreen';
 import { TestsScreen } from './screens/TestsScreen';
+import { BandExamScreen } from './screens/BandExamScreen';
 import { useStore } from './store';
 
 // Import Public Marketing Screens
@@ -22,6 +23,7 @@ import { LanguagesCatalog } from './screens/marketing/LanguagesCatalog';
 const DEPTH: Record<string, number> = {
   '/app': 0,
   '/app/tests': 1,
+  '/app/exam': 2,
   '/app/play': 1,
   '/app/call': 1,
   '/app/lab': 2,
@@ -100,6 +102,7 @@ export default function App() {
                       <Route path="/" element={<PathScreen />} />
                       <Route path="/lesson/:level" element={<LessonScreen />} />
                       <Route path="/tests" element={<TestsScreen />} />
+                      <Route path="/exam/:band" element={<BandExamScreen />} />
                       <Route path="/test/:level" element={<TestScreen />} />
                       <Route path="/play" element={<GamesHub />} />
                       <Route path="/play/:gameId" element={<GamesHub />} />
