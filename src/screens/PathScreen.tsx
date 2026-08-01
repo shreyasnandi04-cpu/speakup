@@ -9,8 +9,9 @@ import { FlameIcon, SparkIcon } from '../components/ui/Icons';
 import { riseIn, staggerParent, staticVariants } from '../design/motion';
 import { getSkill, languageByCode } from '../engine/content';
 import {
-  MILESTONE_EVERY,
+  CEFR_LABEL,
   computeTower,
+  floorBand,
   pendingRewards,
   rankFor,
   type Floor,
@@ -49,10 +50,18 @@ export function PathScreen() {
     Split into units of MILESTONE_EVERY levels so a long climb has chapters,
     each with its own sticky banner — the same rhythm as a unit header.
   */
-  const units = useMemo(() => {
-    const out: Array<{ index: number; floors: Floor[] }> = [];
-    for (let i = 0; i < tower.floors.length; i += MILESTONE_EVERY) {
-      out.push({ index: out.length, floors: tower.floors.slice(i, i + MILESTONE_EVERY) });
+  /*
+    Group the climb into CEFR bands (A1, A2, B1, …). Because the course is
+    ordered easy → hard, consecutive floors share a band, so this reads as a
+    real difficulty ladder rather than arbitrary "Unit N" blocks.
+  */
+  const bands = useMemo(() => {
+    const out: Array<{ band: ReturnType<typeof floorBand>; floors: Floor[] }> = [];
+    for (const f of tower.floors) {
+      const band = floorBand(f);
+      const last = out[out.length - 1];
+      if (last && last.band === band) last.floors.push(f);
+      else out.push({ band, floors: [f] });
     }
     return out;
   }, [tower.floors]);
@@ -148,21 +157,18 @@ export function PathScreen() {
 
       {/* The climb */}
       <motion.div variants={reduced ? staticVariants : riseIn} className="flex flex-col gap-8">
-        {units.map((unit) => {
-          const first = unit.floors[0];
-          const last = unit.floors[unit.floors.length - 1];
-          const allDone = unit.floors.every((f) => f.complete);
+        {bands.map((band) => {
+          const first = band.floors[0];
+          const last = band.floors[band.floors.length - 1];
+          const allDone = band.floors.every((f) => f.complete);
           return (
-            <div key={unit.index}>
+            <div key={band.band}>
               <PathSection
-                subtitle={`Levels ${first.level}–${last.level}`}
-                title={allDone ? 'Complete' : `Unit ${unit.index + 1}`}
+                subtitle={allDone ? 'Cleared' : `Levels ${first.level}–${last.level}`}
+                title={`${band.band} · ${CEFR_LABEL[band.band]}`}
                 tone={allDone ? 'mastery' : 'primary'}
               />
-              <PathMap
-                tower={{ ...tower, floors: unit.floors }}
-                onSelect={openFloor}
-              />
+              <PathMap tower={{ ...tower, floors: band.floors }} onSelect={openFloor} />
             </div>
           );
         })}

@@ -1,5 +1,27 @@
-import { LANGUAGES, skillsForLang, vocabForSkill } from './content';
-import { masteryOf, retrievability, type SkillState } from './mastery';
+import { LANGUAGES, cefrOfSkill, skillsForLang, vocabForSkill } from './content';
+import { masteryOf, retrievability, type CefrLevel, type SkillState } from './mastery';
+
+/** CEFR ladder, easy → hard — drives the A1/A2/B1… bands on the path and tests. */
+export const CEFR_ORDER: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+export const CEFR_LABEL: Record<CefrLevel, string> = {
+  A1: 'Beginner',
+  A2: 'Elementary',
+  B1: 'Intermediate',
+  B2: 'Upper-intermediate',
+  C1: 'Advanced',
+  C2: 'Mastery',
+};
+
+/** A floor's CEFR band — it is as advanced as its hardest skill. */
+export function floorBand(floor: Floor): CefrLevel {
+  let best = 0;
+  for (const id of floor.skillIds) {
+    const i = CEFR_ORDER.indexOf(cefrOfSkill(id));
+    if (i > best) best = i;
+  }
+  return CEFR_ORDER[best] ?? 'A1';
+}
 
 /**
  * The tower model.

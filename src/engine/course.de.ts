@@ -8,27 +8,33 @@ import type { Skill, VocabItem, SentenceItem } from './content';
  * placeholder German entries that made the whole language a single-node path.
  */
 
+/*
+  Ordered easy -> hard by CEFR level, so the climb is A1 first, then A2, then B1.
+  The path and Tests screens read this order to draw the A1 / A2 / B1 bands, so
+  the sequence here IS the difficulty curve — keep new units grouped by level.
+*/
 export const DE_SKILLS: Skill[] = [
-  // ── Practical vocabulary units (each ≈ one level) ──
+  // ── A1 · Beginner ──
   { id: 'de.u1', lang: 'de', label: 'Greetings & courtesy', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u2', lang: 'de', label: 'People & introductions', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u3', lang: 'de', label: 'Numbers & time', cefr: 'A1', kind: 'vocab' },
+  { id: 'de.u13', lang: 'de', label: 'Days, months & telling time', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u4', lang: 'de', label: 'Food & drink', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u5', lang: 'de', label: 'Ordering out', cefr: 'A1', kind: 'vocab' },
+  { id: 'de.u14', lang: 'de', label: 'Weather & seasons', cefr: 'A1', kind: 'vocab' },
+  // ── A2 · Elementary ──
   { id: 'de.u6', lang: 'de', label: 'Getting around', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u7', lang: 'de', label: 'Home & everyday objects', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u8', lang: 'de', label: 'Feelings & states', cefr: 'A2', kind: 'vocab' },
-  { id: 'de.u13', lang: 'de', label: 'Days, months & telling time', cefr: 'A1', kind: 'vocab' },
-  { id: 'de.u14', lang: 'de', label: 'Weather & seasons', cefr: 'A1', kind: 'vocab' },
   { id: 'de.u15', lang: 'de', label: 'Shopping, colours & clothes', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u16', lang: 'de', label: 'Work & daily routine', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u17', lang: 'de', label: 'Body & health', cefr: 'A2', kind: 'vocab' },
   { id: 'de.u18', lang: 'de', label: 'Everyday verbs', cefr: 'A2', kind: 'vocab' },
-  // ── Grammar & pronunciation (taught with sentences, sit at the top floors) ──
   { id: 'de.u9', lang: 'de', label: 'Accusative & articles', cefr: 'A2', kind: 'grammar' },
   { id: 'de.u10', lang: 'de', label: 'Verb-second word order', cefr: 'A2', kind: 'grammar' },
-  { id: 'de.u11', lang: 'de', label: 'Perfect tense', cefr: 'B1', kind: 'grammar' },
   { id: 'de.u12', lang: 'de', label: 'Umlauts ö / ü & ch', cefr: 'A2', kind: 'phonology' },
+  // ── B1 · Intermediate ──
+  { id: 'de.u11', lang: 'de', label: 'Perfect tense', cefr: 'B1', kind: 'grammar' },
 ];
 
 const v = (
