@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { languageByCode } from '../engine/content';
 import { TUTOR_GREETING, tutorReply, type TutorTurn } from '../engine/tutor';
 import { spring } from '../design/motion';
@@ -9,76 +9,70 @@ import { playClick } from '../lib/audio';
 import { useStore } from '../store';
 import { CloseIcon, SparkIcon, SpeakerIcon } from './ui/Icons';
 
-/** Peripheral resting spots (viewport fractions) Ping drifts between when idle. */
-const SPOTS = [
-  { rx: 0.9, ry: 0.74 },
-  { rx: 0.92, ry: 0.4 },
-  { rx: 0.1, ry: 0.74 },
-  { rx: 0.5, ry: 0.86 },
-  { rx: 0.93, ry: 0.58 },
-];
-const SIZE = 60;
-const BOTTOM_RESERVE = 96; // clear the mobile nav bar
+type Expr = 'idle' | 'happy' | 'wink' | 'talk';
 
 /**
- * Ping — a little study buddy that roams the screen, blinks, and reacts when you
- * tap it. Tapping opens a friendly chat that explains word meanings from your
- * course, shares a fun fact, or gives a study tip — in plain, simple words.
+ * Ping — a friendly study buddy pinned to the corner. It doesn't wander; it
+ * sits, bobs, blinks and changes expression so it feels alive, and reacts when
+ * you tap it. Tapping opens a chat that explains words from your course, gives a
+ * study tip, or a fun fact — in plain, simple words.
  */
 export function TutorBuddy() {
   const reduced = useReducedMotion();
   const targetLang = useStore((s) => s.profile.targetLang);
 
   const [open, setOpen] = useState(false);
-  const [spot, setSpot] = useState(0);
-  const [tick, setTick] = useState(0); // bump on resize to recompute position
-  const [talking, setTalking] = useState(false);
+  const [expr, setExpr] = useState<Expr>('idle');
+  const [hint, setHint] = useState(false);
   const [messages, setMessages] = useState<TutorTurn[]>([]);
   const [input, setInput] = useState('');
-  const hoveredRef = useRef(false);
   const seedRef = useRef(1);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const talkTimer = useRef<number | undefined>(undefined);
 
-  // Recompute anchor pixels on resize.
-  useEffect(() => {
-    const onResize = () => setTick((t) => t + 1);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  // Drift between spots while idle (paused when the chat is open or hovered).
+  // Idle liveliness — cycle a quick happy/wink now and then, and pop a little
+  // "need help?" nudge occasionally so the buddy invites interaction.
   useEffect(() => {
     if (open || reduced) return;
-    const id = window.setInterval(() => {
-      if (!hoveredRef.current) setSpot((s) => (s + 1 + Math.floor(Math.random() * (SPOTS.length - 1))) % SPOTS.length);
-    }, 5200);
-    return () => window.clearInterval(id);
+    let alive = true;
+    const beat = () => {
+      if (!alive) return;
+      const roll = seedRef.current++ % 3;
+      setExpr(roll === 0 ? 'happy' : roll === 1 ? 'wink' : 'idle');
+      window.setTimeout(() => alive && setExpr('idle'), 1100);
+    };
+    const id = window.setInterval(beat, 5000);
+    const hintId = window.setInterval(() => {
+      if (!alive) return;
+      setHint(true);
+      window.setTimeout(() => alive && setHint(false), 3200);
+    }, 16000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+      window.clearInterval(hintId);
+    };
   }, [open, reduced]);
-
-  const pos = useMemo(() => {
-    void tick;
-    const w = typeof window !== 'undefined' ? window.innerWidth : 1200;
-    const h = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const s = open ? { rx: 0.92, ry: 0.72 } : SPOTS[spot];
-    const left = Math.min(Math.max(s.rx * w - SIZE / 2, 12), w - SIZE - 12);
-    const top = Math.min(Math.max(s.ry * h - SIZE / 2, 12), h - SIZE - BOTTOM_RESERVE);
-    return { left, top };
-  }, [spot, open, tick]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
+  useEffect(() => () => window.clearTimeout(talkTimer.current), []);
+
   const say = (turn: TutorTurn) => {
     setMessages((m) => [...m, turn]);
     if (turn.from === 'tutor') {
-      setTalking(true);
-      window.setTimeout(() => setTalking(false), 900);
+      setExpr('talk');
+      window.clearTimeout(talkTimer.current);
+      talkTimer.current = window.setTimeout(() => setExpr('happy'), 1000);
     }
   };
 
   const openChat = () => {
     playClick();
+    setHint(false);
+    setExpr('happy');
     setOpen(true);
     if (messages.length === 0) say(TUTOR_GREETING(targetLang));
   };
@@ -90,54 +84,62 @@ export function TutorBuddy() {
     setInput('');
     seedRef.current += 1;
     const reply = tutorReply(text, targetLang, seedRef.current);
-    // A tiny delay reads as "thinking", which makes the buddy feel alive.
-    window.setTimeout(() => say(reply), reduced ? 0 : 380);
+    window.setTimeout(() => say(reply), reduced ? 0 : 360);
   };
 
   const QUICK = [
     { label: 'Fun fact', q: 'tell me a fun fact' },
     { label: 'Study tip', q: 'give me a study tip' },
+    { label: 'der/die/das?', q: 'der die das' },
     { label: 'Cheer me up', q: 'encourage me' },
   ];
 
   return (
     <>
-      {/* Ping */}
-      <motion.button
-        onClick={open ? () => setOpen(false) : openChat}
-        onHoverStart={() => (hoveredRef.current = true)}
-        onHoverEnd={() => (hoveredRef.current = false)}
-        aria-label={open ? 'Close the study buddy' : 'Open Ping, your study buddy'}
-        className="fixed z-[60] grid place-items-center rounded-full cursor-pointer"
-        style={{ width: SIZE, height: SIZE }}
-        initial={{ left: pos.left, top: pos.top }}
-        animate={{ left: pos.left, top: pos.top }}
-        transition={reduced ? { duration: 0 } : { duration: 2.2, ease: [0.4, 0, 0.2, 1] }}
-        whileHover={reduced ? undefined : { scale: 1.1 }}
-        whileTap={reduced ? undefined : { scale: 0.9 }}
-      >
-        <motion.div
-          animate={reduced ? undefined : { y: [0, -5, 0], rotate: talking ? [0, -4, 4, 0] : 0 }}
-          transition={
-            reduced
-              ? undefined
-              : { y: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }, rotate: { duration: 0.5 } }
-          }
-          className="drop-shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+      {/* Ping — pinned bottom-right, above the mobile nav bar */}
+      <div className="fixed bottom-24 right-4 z-[60] flex flex-col items-end gap-2 lg:bottom-6 lg:right-6">
+        <AnimatePresence>
+          {hint && !open && (
+            <motion.button
+              onClick={openChat}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.9 }}
+              className="glass-modal max-w-[180px] rounded-2xl rounded-br-sm px-3 py-2 text-left text-micro font-medium text-fg cursor-pointer"
+            >
+              Need help? Ask me a word! 👋
+            </motion.button>
+          )}
+        </AnimatePresence>
+
+        <motion.button
+          onClick={open ? () => setOpen(false) : openChat}
+          onHoverStart={() => !open && setExpr('happy')}
+          onHoverEnd={() => !open && setExpr('idle')}
+          aria-label={open ? 'Close the study buddy' : 'Open Ping, your study buddy'}
+          className="grid h-[60px] w-[60px] place-items-center rounded-full cursor-pointer"
+          whileHover={reduced ? undefined : { scale: 1.1 }}
+          whileTap={reduced ? undefined : { scale: 0.9 }}
         >
-          <PingFace talking={talking || open} reduced={!!reduced} />
-        </motion.div>
-        {!open && (
-          <motion.span
-            aria-hidden
-            className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-on-primary"
-            animate={reduced ? undefined : { scale: [1, 1.15, 1] }}
-            transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+          <motion.div
+            animate={reduced ? undefined : { y: [0, -5, 0] }}
+            transition={reduced ? undefined : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            className="drop-shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
           >
-            <SparkIcon size={11} />
-          </motion.span>
-        )}
-      </motion.button>
+            <PingFace expr={open ? 'happy' : expr} reduced={!!reduced} />
+          </motion.div>
+          {!open && (
+            <motion.span
+              aria-hidden
+              className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-on-primary"
+              animate={reduced ? undefined : { scale: [1, 1.15, 1] }}
+              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <SparkIcon size={11} />
+            </motion.span>
+          )}
+        </motion.button>
+      </div>
 
       {/* Chat panel */}
       <AnimatePresence>
@@ -147,14 +149,13 @@ export function TutorBuddy() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.96 }}
             transition={spring.soft}
-            className="glass-modal fixed bottom-24 right-4 z-[60] flex w-[min(92vw,360px)] flex-col overflow-hidden rounded-card lg:bottom-6"
+            className="glass-modal fixed bottom-44 right-4 z-[60] flex w-[min(92vw,360px)] flex-col overflow-hidden rounded-card lg:bottom-24 lg:right-6"
             role="dialog"
             aria-label="Ping, your study buddy"
           >
-            {/* Header */}
             <div className="flex items-center gap-3 border-b border-line px-4 py-3">
               <span className="shrink-0">
-                <PingFace talking={talking} reduced={!!reduced} size={34} />
+                <PingFace expr={expr} reduced={!!reduced} size={34} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-label font-semibold text-fg">Ping</p>
@@ -169,7 +170,6 @@ export function TutorBuddy() {
               </button>
             </div>
 
-            {/* Messages */}
             <div ref={scrollRef} className="flex max-h-[46vh] min-h-[140px] flex-col gap-2.5 overflow-y-auto px-4 py-3.5">
               {messages.map((m, i) => (
                 <div key={i} className={cn('flex', m.from === 'you' ? 'justify-end' : 'justify-start')}>
@@ -199,7 +199,6 @@ export function TutorBuddy() {
               ))}
             </div>
 
-            {/* Quick actions */}
             <div className="flex flex-wrap gap-1.5 px-4 pb-2">
               {QUICK.map((qa) => (
                 <button
@@ -212,7 +211,6 @@ export function TutorBuddy() {
               ))}
             </div>
 
-            {/* Input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -223,7 +221,7 @@ export function TutorBuddy() {
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask what a word means…"
+                placeholder="Ask a word, or how to say something…"
                 aria-label="Message Ping"
                 className="min-w-0 flex-1 rounded-pill bg-elevated px-3.5 py-2 text-label text-fg outline-none hairline placeholder:text-fg-subtle focus-visible:border-primary"
               />
@@ -243,8 +241,9 @@ export function TutorBuddy() {
   );
 }
 
-/** The buddy's face — a friendly glowing toy that blinks and smiles. */
-function PingFace({ talking, reduced, size = 56 }: { talking: boolean; reduced: boolean; size?: number }) {
+/** The buddy's face — a glowing toy that blinks, smiles, winks and talks. */
+function PingFace({ expr, reduced, size = 56 }: { expr: Expr; reduced: boolean; size?: number }) {
+  const openEyes = expr === 'idle' || expr === 'talk';
   return (
     <svg width={size} height={size} viewBox="0 0 56 56" aria-hidden="true">
       <defs>
@@ -255,7 +254,6 @@ function PingFace({ talking, reduced, size = 56 }: { talking: boolean; reduced: 
         </radialGradient>
       </defs>
 
-      {/* soft aura */}
       <circle cx="28" cy="28" r="26" fill="rgb(var(--primary))" opacity="0.18" />
 
       {/* antenna */}
@@ -265,39 +263,67 @@ function PingFace({ talking, reduced, size = 56 }: { talking: boolean; reduced: 
         cy="3"
         r="2.6"
         fill="rgb(var(--mastery))"
-        animate={reduced ? undefined : { opacity: [0.5, 1, 0.5] }}
+        animate={reduced ? undefined : { opacity: [0.5, 1, 0.5], y: [0, -1.2, 0] }}
         transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
       />
 
       {/* body */}
       <circle cx="28" cy="30" r="21" fill="url(#ping-body)" />
 
-      {/* cheeks */}
-      <circle cx="17.5" cy="33" r="3.2" fill="#ff7a59" opacity="0.55" />
-      <circle cx="38.5" cy="33" r="3.2" fill="#ff7a59" opacity="0.55" />
+      {/* cheeks — brighter when happy */}
+      <circle cx="17.5" cy="33" r="3.2" fill="#ff7a59" opacity={expr === 'happy' ? 0.75 : 0.5} />
+      <circle cx="38.5" cy="33" r="3.2" fill="#ff7a59" opacity={expr === 'happy' ? 0.75 : 0.5} />
 
-      {/* eyes (blink by squashing) */}
-      <motion.g
-        style={{ transformOrigin: '28px 26px' }}
-        animate={reduced ? undefined : { scaleY: [1, 1, 0.12, 1] }}
-        transition={{ duration: 4.4, repeat: Infinity, times: [0, 0.92, 0.96, 1], ease: 'easeInOut' }}
-      >
-        <circle cx="21" cy="26" r="5" fill="#fff" />
-        <circle cx="35" cy="26" r="5" fill="#fff" />
-        <circle cx="22.4" cy="26.6" r="2.4" fill="#2b1b12" />
-        <circle cx="36.4" cy="26.6" r="2.4" fill="#2b1b12" />
-        <circle cx="23.3" cy="25.6" r="0.8" fill="#fff" />
-        <circle cx="37.3" cy="25.6" r="0.8" fill="#fff" />
-      </motion.g>
+      {/* eyes */}
+      {openEyes ? (
+        <motion.g
+          style={{ transformOrigin: '28px 26px' }}
+          animate={reduced ? undefined : { scaleY: [1, 1, 0.12, 1] }}
+          transition={{ duration: 4.4, repeat: Infinity, times: [0, 0.92, 0.96, 1], ease: 'easeInOut' }}
+        >
+          <circle cx="21" cy="26" r="5" fill="#fff" />
+          <circle cx="35" cy="26" r="5" fill="#fff" />
+          <circle cx="22.4" cy="26.6" r="2.4" fill="#2b1b12" />
+          <circle cx="36.4" cy="26.6" r="2.4" fill="#2b1b12" />
+          <circle cx="23.3" cy="25.6" r="0.8" fill="#fff" />
+          <circle cx="37.3" cy="25.6" r="0.8" fill="#fff" />
+        </motion.g>
+      ) : expr === 'happy' ? (
+        // happy: upturned arcs ^ ^
+        <g fill="none" stroke="#2b1b12" strokeWidth="2.4" strokeLinecap="round">
+          <path d="M17 27 Q21 22.5 25 27" />
+          <path d="M31 27 Q35 22.5 39 27" />
+        </g>
+      ) : (
+        // wink: left closed, right open
+        <g>
+          <path d="M17 26.5 Q21 23 25 26.5" fill="none" stroke="#2b1b12" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="35" cy="26" r="5" fill="#fff" />
+          <circle cx="36.2" cy="26.6" r="2.4" fill="#2b1b12" />
+          <circle cx="37.1" cy="25.6" r="0.8" fill="#fff" />
+        </g>
+      )}
 
-      {/* mouth — a wider smile while talking */}
-      <path
-        fill="none"
-        stroke="#2b1b12"
-        strokeWidth="2"
-        strokeLinecap="round"
-        d={talking ? 'M22 36 Q28 42 34 36' : 'M23 36 Q28 39.5 33 36'}
-      />
+      {/* mouth */}
+      {expr === 'talk' ? (
+        <motion.ellipse
+          cx="28"
+          cy="37"
+          rx="4.5"
+          ry="3.2"
+          fill="#2b1b12"
+          animate={reduced ? undefined : { ry: [3.2, 1.4, 3.2] }}
+          transition={{ duration: 0.32, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      ) : (
+        <path
+          fill="none"
+          stroke="#2b1b12"
+          strokeWidth="2"
+          strokeLinecap="round"
+          d={expr === 'happy' ? 'M21 35 Q28 43 35 35' : 'M23 36 Q28 39.5 33 36'}
+        />
+      )}
     </svg>
   );
 }

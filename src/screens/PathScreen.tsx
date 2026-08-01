@@ -10,6 +10,7 @@ import { riseIn, staggerParent, staticVariants } from '../design/motion';
 import { getSkill, languageByCode } from '../engine/content';
 import {
   CEFR_LABEL,
+  CEFR_ORDER,
   computeTower,
   floorBand,
   pendingRewards,
@@ -65,6 +66,14 @@ export function PathScreen() {
     }
     return out;
   }, [tower.floors]);
+
+  // CEFR bands above the current content — shown as "coming soon" so the ladder
+  // always reads A1 → C2, even before those levels have material.
+  const futureBands = useMemo(() => {
+    if (!bands.length) return [];
+    const top = CEFR_ORDER.indexOf(bands[bands.length - 1].band);
+    return CEFR_ORDER.filter((_, i) => i > top);
+  }, [bands]);
 
   const openFloor = (floor: Floor) => {
     if (floor.locked) return;
@@ -172,6 +181,19 @@ export function PathScreen() {
             </div>
           );
         })}
+
+        {/* The rest of the ladder — B2 / C1 / C2 — shown but not yet built. */}
+        {futureBands.map((band) => (
+          <div key={band} className="rounded-card border border-dashed border-line-strong/50 bg-elevated/30 px-4 py-6 text-center">
+            <p className="text-micro font-bold uppercase tracking-widest text-fg-subtle">Coming soon</p>
+            <p className="mt-0.5 font-display text-lead font-bold text-fg-muted">
+              {band} · {CEFR_LABEL[band]}
+            </p>
+            <p className="mx-auto mt-1 max-w-xs text-micro text-fg-subtle">
+              These levels unlock once {band} lessons are added to {lang.name}.
+            </p>
+          </div>
+        ))}
       </motion.div>
     </motion.div>
   );

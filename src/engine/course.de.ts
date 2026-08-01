@@ -35,6 +35,8 @@ export const DE_SKILLS: Skill[] = [
   { id: 'de.u12', lang: 'de', label: 'Umlauts ö / ü & ch', cefr: 'A2', kind: 'phonology' },
   // ── B1 · Intermediate ──
   { id: 'de.u11', lang: 'de', label: 'Perfect tense', cefr: 'B1', kind: 'grammar' },
+  { id: 'de.u19', lang: 'de', label: 'Opinions & connectors', cefr: 'B1', kind: 'vocab' },
+  { id: 'de.u20', lang: 'de', label: 'Past tense (Präteritum)', cefr: 'B1', kind: 'vocab' },
 ];
 
 const v = (
@@ -246,6 +248,34 @@ const RAW_DE_VOCAB: VocabItem[] = [
   v('de12.6', 'de.u12', 'Buch', 'book', 'buːx', ['b', 'uː', 'x']),
   v('de12.7', 'de.u12', 'nacht', 'night', 'naxt', ['n', 'a', 'x', 't']),
   v('de12.8', 'de.u12', 'Mädchen', 'girl', 'ˈmɛːtçən', ['m', 'ɛː', 't', 'ç', 'ə', 'n']),
+
+  // ── Unit 19: Opinions & connectors (B1) ──
+  v('de19.1', 'de.u19', 'ich glaube', 'I believe', 'ɪç ˈɡlaʊbə', ['ɪ', 'ç', 'ɡ', 'l', 'aʊ', 'b', 'ə']),
+  v('de19.2', 'de.u19', 'ich denke', 'I think', 'ɪç ˈdɛŋkə', ['ɪ', 'ç', 'd', 'ɛ', 'ŋ', 'k', 'ə']),
+  v('de19.3', 'de.u19', 'meiner Meinung nach', 'in my opinion', 'ˈmaɪnɐ ˈmaɪnʊŋ naːx', ['m', 'aɪ', 'n', 'ʊ', 'ŋ']),
+  v('de19.4', 'de.u19', 'weil', 'because', 'vaɪl', ['v', 'aɪ', 'l']),
+  v('de19.5', 'de.u19', 'dass', 'that', 'das', ['d', 'a', 's']),
+  v('de19.6', 'de.u19', 'wenn', 'if / when', 'vɛn', ['v', 'ɛ', 'n']),
+  v('de19.7', 'de.u19', 'deshalb', 'therefore', 'ˈdɛshalp', ['d', 'ɛ', 's', 'h', 'a', 'l', 'p']),
+  v('de19.8', 'de.u19', 'vielleicht', 'maybe', 'fiˈlaɪçt', ['f', 'i', 'l', 'aɪ', 'ç', 't']),
+  v('de19.9', 'de.u19', 'wahrscheinlich', 'probably', 'vaːɐ̯ˈʃaɪnlɪç', ['v', 'aː', 'ʃ', 'aɪ', 'n', 'l', 'ɪ', 'ç']),
+  v('de19.10', 'de.u19', 'trotzdem', 'nevertheless', 'ˈtʁɔtsdeːm', ['t', 'ʁ', 'ɔ', 'ts', 'd', 'eː', 'm']),
+  v('de19.11', 'de.u19', 'eigentlich', 'actually', 'ˈaɪɡn̩tlɪç', ['aɪ', 'ɡ', 'n̩', 't', 'l', 'ɪ', 'ç']),
+  v('de19.12', 'de.u19', 'der Grund', 'the reason', 'deːɐ̯ ɡʁʊnt', ['ɡ', 'ʁ', 'ʊ', 'n', 't']),
+
+  // ── Unit 20: Past tense — Präteritum (B1) ──
+  v('de20.1', 'de.u20', 'war', 'was', 'vaːɐ̯', ['v', 'aː', 'ɐ']),
+  v('de20.2', 'de.u20', 'hatte', 'had', 'ˈhatə', ['h', 'a', 't', 'ə']),
+  v('de20.3', 'de.u20', 'ging', 'went', 'ɡɪŋ', ['ɡ', 'ɪ', 'ŋ']),
+  v('de20.4', 'de.u20', 'kam', 'came', 'kaːm', ['k', 'aː', 'm']),
+  v('de20.5', 'de.u20', 'sagte', 'said', 'ˈzaːktə', ['z', 'aː', 'k', 't', 'ə']),
+  v('de20.6', 'de.u20', 'machte', 'made / did', 'ˈmaxtə', ['m', 'a', 'x', 't', 'ə']),
+  v('de20.7', 'de.u20', 'sah', 'saw', 'zaː', ['z', 'aː']),
+  v('de20.8', 'de.u20', 'wollte', 'wanted', 'ˈvɔltə', ['v', 'ɔ', 'l', 't', 'ə']),
+  v('de20.9', 'de.u20', 'konnte', 'could', 'ˈkɔntə', ['k', 'ɔ', 'n', 't', 'ə']),
+  v('de20.10', 'de.u20', 'dachte', 'thought', 'ˈdaxtə', ['d', 'a', 'x', 't', 'ə']),
+  v('de20.11', 'de.u20', 'gab', 'gave', 'ɡaːp', ['ɡ', 'aː', 'p']),
+  v('de20.12', 'de.u20', 'fand', 'found', 'fant', ['f', 'a', 'n', 't']),
 ];
 
 /**
@@ -439,6 +469,32 @@ const DE_EXAMPLES: Record<string, [string, string]> = {
   'de18.10': ['Ich will schlafen.', 'I want to sleep.'],
   'de18.11': ['Ich brauche Hilfe.', 'I need help.'],
   'de18.12': ['Ich finde den Schlüssel nicht.', "I can't find the key."],
+  // Unit 19 (opinions & connectors)
+  'de19.1': ['Ich glaube, das ist richtig.', "I believe that's right."],
+  'de19.2': ['Ich denke oft an dich.', 'I think of you often.'],
+  'de19.3': ['Meiner Meinung nach ist das gut.', 'In my opinion that is good.'],
+  'de19.4': ['Ich bleibe zu Hause, weil es regnet.', "I stay home because it's raining."],
+  'de19.5': ['Ich hoffe, dass du kommst.', 'I hope that you come.'],
+  'de19.6': ['Wenn ich Zeit habe, lese ich.', 'When I have time, I read.'],
+  'de19.7': ['Es regnet, deshalb bleibe ich hier.', 'It is raining, therefore I stay here.'],
+  'de19.8': ['Vielleicht komme ich später.', "Maybe I'll come later."],
+  'de19.9': ['Er kommt wahrscheinlich morgen.', "He'll probably come tomorrow."],
+  'de19.10': ['Es ist kalt, trotzdem gehe ich raus.', 'It is cold, nevertheless I go out.'],
+  'de19.11': ['Eigentlich habe ich keine Zeit.', 'Actually I have no time.'],
+  'de19.12': ['Was ist der Grund?', 'What is the reason?'],
+  // Unit 20 (Präteritum)
+  'de20.1': ['Ich war gestern krank.', 'I was ill yesterday.'],
+  'de20.2': ['Sie hatte keine Zeit.', 'She had no time.'],
+  'de20.3': ['Er ging nach Hause.', 'He went home.'],
+  'de20.4': ['Sie kam zu spät.', 'She came too late.'],
+  'de20.5': ['Er sagte nichts.', 'He said nothing.'],
+  'de20.6': ['Ich machte einen Fehler.', 'I made a mistake.'],
+  'de20.7': ['Ich sah einen Film.', 'I saw a film.'],
+  'de20.8': ['Er wollte schlafen.', 'He wanted to sleep.'],
+  'de20.9': ['Ich konnte nicht kommen.', "I couldn't come."],
+  'de20.10': ['Sie dachte an ihn.', 'She thought of him.'],
+  'de20.11': ['Er gab mir das Buch.', 'He gave me the book.'],
+  'de20.12': ['Ich fand den Film gut.', 'I found the film good.'],
 };
 
 export const DE_VOCAB: VocabItem[] = RAW_DE_VOCAB.map((item) => {
