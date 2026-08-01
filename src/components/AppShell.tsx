@@ -9,6 +9,7 @@ import { useStore } from '../store';
 import { LogoMark } from './ui/Logo';
 import { SettingsModal } from './SettingsModal';
 import { ShopModal } from './ShopModal';
+import { TutorBuddy } from './TutorBuddy';
 import {
   BuildingIcon,
   CallIcon,
@@ -160,6 +161,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ShopModal isOpen={isShopOpen} onClose={() => setIsShopOpen(false)} />
         )}
       </AnimatePresence>
+
+      {/* Ping — the roaming study buddy, present on every in-app screen. */}
+      <TutorBuddy />
     </div>
   );
 }
