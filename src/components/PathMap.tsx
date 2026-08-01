@@ -207,17 +207,19 @@ export function PathMap({
               )}
             </motion.button>
 
-            {/* Once the level's test is passed the node turns green — spell it out
-                too, so "cleared" reads at a glance and not just as a checkmark. */}
-            {floor.complete ? (
-              <span className="mt-1 whitespace-nowrap text-micro font-bold uppercase tracking-wide text-mastery">
-                Cleared
-              </span>
-            ) : isMilestone ? (
-              <span className="mt-1 whitespace-nowrap text-micro font-semibold text-warn">
+            {/* Cleared levels read from the green check + the band header's
+                "Cleared" tag — a label under every node just stacked up as a wall
+                of repeated text. Only milestones keep a caption. */}
+            {isMilestone && (
+              <span
+                className={cn(
+                  'mt-1 whitespace-nowrap text-micro font-semibold',
+                  floor.complete ? 'text-mastery' : 'text-warn',
+                )}
+              >
                 Milestone
               </span>
-            ) : null}
+            )}
           </div>
         );
       })}
