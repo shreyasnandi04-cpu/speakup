@@ -18,7 +18,7 @@ import type { Floor, Tower } from './tower';
 
 export type TestQuestion =
   | { id: string; kind: 'recall'; item: VocabItem; options: string[] } // meaning of a word
-  | { id: string; kind: 'produce'; item: VocabItem; options: string[] } // word for a meaning
+  | { id: string; kind: 'produce'; item: VocabItem; options: string[]; typed?: boolean } // word for a meaning (typed = no options, harder)
   | { id: string; kind: 'listen'; item: VocabItem; options: string[] } // heard word → meaning
   | { id: string; kind: 'speak'; item: VocabItem; options: [] }; // say it out loud
 

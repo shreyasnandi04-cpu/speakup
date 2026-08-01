@@ -37,6 +37,12 @@ export const DE_SKILLS: Skill[] = [
   { id: 'de.u11', lang: 'de', label: 'Perfect tense', cefr: 'B1', kind: 'grammar' },
   { id: 'de.u19', lang: 'de', label: 'Opinions & connectors', cefr: 'B1', kind: 'vocab' },
   { id: 'de.u20', lang: 'de', label: 'Past tense (Präteritum)', cefr: 'B1', kind: 'vocab' },
+  // ── B2 · Upper-intermediate ──
+  { id: 'de.u21', lang: 'de', label: 'Society & environment', cefr: 'B2', kind: 'vocab' },
+  // ── C1 · Advanced ──
+  { id: 'de.u22', lang: 'de', label: 'Advanced concepts', cefr: 'C1', kind: 'vocab' },
+  // ── C2 · Mastery ──
+  { id: 'de.u23', lang: 'de', label: 'Formal register', cefr: 'C2', kind: 'vocab' },
 ];
 
 const v = (
@@ -276,6 +282,48 @@ const RAW_DE_VOCAB: VocabItem[] = [
   v('de20.10', 'de.u20', 'dachte', 'thought', 'ˈdaxtə', ['d', 'a', 'x', 't', 'ə']),
   v('de20.11', 'de.u20', 'gab', 'gave', 'ɡaːp', ['ɡ', 'aː', 'p']),
   v('de20.12', 'de.u20', 'fand', 'found', 'fant', ['f', 'a', 'n', 't']),
+
+  // ── Unit 21: Society & environment (B2) ──
+  v('de21.1', 'de.u21', 'die Gesellschaft', 'society', 'diː ɡəˈzɛlʃaft', ['ɡ', 'ə', 'z', 'ɛ', 'l', 'ʃ', 'a', 'f', 't']),
+  v('de21.2', 'de.u21', 'die Umwelt', 'the environment', 'diː ˈʊmvɛlt', ['ʊ', 'm', 'v', 'ɛ', 'l', 't']),
+  v('de21.3', 'de.u21', 'die Wirtschaft', 'the economy', 'diː ˈvɪʁtʃaft', ['v', 'ɪ', 'ʁ', 't', 'ʃ', 'a', 'f', 't']),
+  v('de21.4', 'de.u21', 'die Regierung', 'the government', 'diː ʁeˈɡiːʁʊŋ', ['ʁ', 'e', 'ɡ', 'iː', 'ʁ', 'ʊ', 'ŋ']),
+  v('de21.5', 'de.u21', 'die Verantwortung', 'responsibility', 'diː fɛɐ̯ˈʔantvɔʁtʊŋ', ['f', 'ɛ', 'ɐ', 'a', 'n', 't', 'v', 'ɔ', 'ʁ', 't']),
+  v('de21.6', 'de.u21', 'die Entscheidung', 'the decision', 'diː ɛntˈʃaɪdʊŋ', ['ɛ', 'n', 't', 'ʃ', 'aɪ', 'd', 'ʊ', 'ŋ']),
+  v('de21.7', 'de.u21', 'der Vorteil', 'the advantage', 'deːɐ̯ ˈfoːɐ̯taɪl', ['f', 'oː', 'ɐ', 't', 'aɪ', 'l']),
+  v('de21.8', 'de.u21', 'der Nachteil', 'the disadvantage', 'deːɐ̯ ˈnaːxtaɪl', ['n', 'aː', 'x', 't', 'aɪ', 'l']),
+  v('de21.9', 'de.u21', 'die Entwicklung', 'the development', 'diː ɛntˈvɪklʊŋ', ['ɛ', 'n', 't', 'v', 'ɪ', 'k', 'l', 'ʊ', 'ŋ']),
+  v('de21.10', 'de.u21', 'die Erfahrung', 'the experience', 'diː ɛɐ̯ˈfaːʁʊŋ', ['ɛ', 'ɐ', 'f', 'aː', 'ʁ', 'ʊ', 'ŋ']),
+  v('de21.11', 'de.u21', 'die Möglichkeit', 'the possibility', 'diː ˈmøːklɪçkaɪt', ['m', 'øː', 'k', 'l', 'ɪ', 'ç', 'k', 'aɪ', 't']),
+  v('de21.12', 'de.u21', 'der Einfluss', 'the influence', 'deːɐ̯ ˈaɪnflʊs', ['aɪ', 'n', 'f', 'l', 'ʊ', 's']),
+
+  // ── Unit 22: Advanced concepts (C1) ──
+  v('de22.1', 'de.u22', 'die Herausforderung', 'the challenge', 'diː hɛˈʁaʊsfɔʁdəʁʊŋ', ['h', 'ɛ', 'ʁ', 'aʊ', 's', 'f', 'ɔ', 'ʁ', 'd']),
+  v('de22.2', 'de.u22', 'die Auswirkung', 'the impact', 'diː ˈaʊsvɪʁkʊŋ', ['aʊ', 's', 'v', 'ɪ', 'ʁ', 'k', 'ʊ', 'ŋ']),
+  v('de22.3', 'de.u22', 'die Voraussetzung', 'the prerequisite', 'diː foˈʁaʊszɛtsʊŋ', ['f', 'o', 'ʁ', 'aʊ', 's', 'z', 'ɛ', 'ts']),
+  v('de22.4', 'de.u22', 'die Nachhaltigkeit', 'sustainability', 'diː ˈnaːxhaltɪçkaɪt', ['n', 'aː', 'x', 'h', 'a', 'l', 't', 'ɪ', 'ç']),
+  v('de22.5', 'de.u22', 'der Fortschritt', 'progress', 'deːɐ̯ ˈfɔʁtʃʁɪt', ['f', 'ɔ', 'ʁ', 't', 'ʃ', 'ʁ', 'ɪ', 't']),
+  v('de22.6', 'de.u22', 'die Ausnahme', 'the exception', 'diː ˈaʊsnaːmə', ['aʊ', 's', 'n', 'aː', 'm', 'ə']),
+  v('de22.7', 'de.u22', 'der Zweck', 'the purpose', 'deːɐ̯ tsvɛk', ['ts', 'v', 'ɛ', 'k']),
+  v('de22.8', 'de.u22', 'die Grundlage', 'the basis', 'diː ˈɡʁʊntlaːɡə', ['ɡ', 'ʁ', 'ʊ', 'n', 't', 'l', 'aː', 'ɡ', 'ə']),
+  v('de22.9', 'de.u22', 'berücksichtigen', 'to take into account', 'bəˈʁʏkzɪçtɪɡn̩', ['b', 'ə', 'ʁ', 'ʏ', 'k', 'z', 'ɪ', 'ç', 't']),
+  v('de22.10', 'de.u22', 'beeinflussen', 'to influence', 'bəˈʔaɪnflʊsn̩', ['b', 'ə', 'aɪ', 'n', 'f', 'l', 'ʊ', 's']),
+  v('de22.11', 'de.u22', 'bewältigen', 'to cope with', 'bəˈvɛltɪɡn̩', ['b', 'ə', 'v', 'ɛ', 'l', 't', 'ɪ', 'ɡ']),
+  v('de22.12', 'de.u22', 'scheitern', 'to fail', 'ˈʃaɪtɐn', ['ʃ', 'aɪ', 't', 'ɐ', 'n']),
+
+  // ── Unit 23: Formal register (C2) ──
+  v('de23.1', 'de.u23', 'der Sachverhalt', 'the state of affairs', 'deːɐ̯ ˈzaxfɛɐ̯halt', ['z', 'a', 'x', 'f', 'ɛ', 'ɐ', 'h', 'a', 'l', 't']),
+  v('de23.2', 'de.u23', 'unabdingbar', 'indispensable', 'ʊnˈʔapdɪŋbaːɐ̯', ['ʊ', 'n', 'a', 'p', 'd', 'ɪ', 'ŋ', 'b', 'aː']),
+  v('de23.3', 'de.u23', 'maßgeblich', 'decisive', 'ˈmaːsɡeːplɪç', ['m', 'aː', 's', 'ɡ', 'eː', 'p', 'l', 'ɪ', 'ç']),
+  v('de23.4', 'de.u23', 'tiefgreifend', 'profound', 'ˈtiːfɡʁaɪfn̩t', ['t', 'iː', 'f', 'ɡ', 'ʁ', 'aɪ', 'f']),
+  v('de23.5', 'de.u23', 'umfassend', 'comprehensive', 'ˈʊmfasn̩t', ['ʊ', 'm', 'f', 'a', 's', 'n', 't']),
+  v('de23.6', 'de.u23', 'unmissverständlich', 'unambiguous', 'ˈʊnmɪsfɛɐ̯ʃtɛntlɪç', ['ʊ', 'n', 'm', 'ɪ', 's', 'f', 'ɛ', 'ʃ', 't']),
+  v('de23.7', 'de.u23', 'gleichwohl', 'nonetheless', 'ˈɡlaɪçvoːl', ['ɡ', 'l', 'aɪ', 'ç', 'v', 'oː', 'l']),
+  v('de23.8', 'de.u23', 'ohnehin', 'anyway', 'ˈoːnəhɪn', ['oː', 'n', 'ə', 'h', 'ɪ', 'n']),
+  v('de23.9', 'de.u23', 'zweifelsohne', 'undoubtedly', 'ˈtsvaɪfl̩sˈʔoːnə', ['ts', 'v', 'aɪ', 'f', 'l', 's', 'oː', 'n', 'ə']),
+  v('de23.10', 'de.u23', 'die Diskrepanz', 'the discrepancy', 'diː dɪskʁeˈpants', ['d', 'ɪ', 's', 'k', 'ʁ', 'e', 'p', 'a', 'n', 'ts']),
+  v('de23.11', 'de.u23', 'infolgedessen', 'consequently', 'ɪnˈfɔlɡədɛsn̩', ['ɪ', 'n', 'f', 'ɔ', 'l', 'ɡ', 'ə', 'd', 'ɛ', 's']),
+  v('de23.12', 'de.u23', 'der Vorbehalt', 'the reservation', 'deːɐ̯ ˈfoːɐ̯bəhalt', ['f', 'oː', 'ɐ', 'b', 'ə', 'h', 'a', 'l', 't']),
 ];
 
 /**
@@ -495,6 +543,45 @@ const DE_EXAMPLES: Record<string, [string, string]> = {
   'de20.10': ['Sie dachte an ihn.', 'She thought of him.'],
   'de20.11': ['Er gab mir das Buch.', 'He gave me the book.'],
   'de20.12': ['Ich fand den Film gut.', 'I found the film good.'],
+  // Unit 21 (B2 · society & environment)
+  'de21.1': ['Die Gesellschaft verändert sich.', 'Society is changing.'],
+  'de21.2': ['Wir müssen die Umwelt schützen.', 'We must protect the environment.'],
+  'de21.3': ['Die Wirtschaft wächst langsam.', 'The economy is growing slowly.'],
+  'de21.4': ['Die Regierung plant ein Gesetz.', 'The government is planning a law.'],
+  'de21.5': ['Er übernimmt die Verantwortung.', 'He takes responsibility.'],
+  'de21.6': ['Das war eine gute Entscheidung.', 'That was a good decision.'],
+  'de21.7': ['Das hat einen großen Vorteil.', 'That has a big advantage.'],
+  'de21.8': ['Der Nachteil ist der Preis.', 'The disadvantage is the price.'],
+  'de21.9': ['Die Entwicklung dauert Jahre.', 'The development takes years.'],
+  'de21.10': ['Sie hat viel Erfahrung.', 'She has a lot of experience.'],
+  'de21.11': ['Es gibt eine andere Möglichkeit.', 'There is another possibility.'],
+  'de21.12': ['Er hat großen Einfluss.', 'He has great influence.'],
+  // Unit 22 (C1 · advanced concepts)
+  'de22.1': ['Das ist eine große Herausforderung.', 'That is a big challenge.'],
+  'de22.2': ['Die Auswirkung war enorm.', 'The impact was enormous.'],
+  'de22.3': ['Erfahrung ist eine Voraussetzung.', 'Experience is a prerequisite.'],
+  'de22.4': ['Nachhaltigkeit ist heute wichtig.', 'Sustainability is important today.'],
+  'de22.5': ['Wir machen gute Fortschritte.', 'We are making good progress.'],
+  'de22.6': ['Das ist eine Ausnahme.', 'That is an exception.'],
+  'de22.7': ['Was ist der Zweck davon?', 'What is the purpose of it?'],
+  'de22.8': ['Vertrauen ist die Grundlage.', 'Trust is the basis.'],
+  'de22.9': ['Wir müssen das berücksichtigen.', 'We must take that into account.'],
+  'de22.10': ['Das Wetter beeinflusst die Stimmung.', 'The weather influences the mood.'],
+  'de22.11': ['Sie bewältigt den Stress gut.', 'She copes with the stress well.'],
+  'de22.12': ['Der Plan ist gescheitert.', 'The plan failed.'],
+  // Unit 23 (C2 · formal register)
+  'de23.1': ['Der Sachverhalt ist kompliziert.', 'The state of affairs is complicated.'],
+  'de23.2': ['Ihre Hilfe ist unabdingbar.', 'Your help is indispensable.'],
+  'de23.3': ['Er war maßgeblich beteiligt.', 'He was decisively involved.'],
+  'de23.4': ['Die Reform war tiefgreifend.', 'The reform was profound.'],
+  'de23.5': ['Wir brauchen eine umfassende Lösung.', 'We need a comprehensive solution.'],
+  'de23.6': ['Die Antwort war unmissverständlich.', 'The answer was unambiguous.'],
+  'de23.7': ['Es ist teuer; gleichwohl kaufe ich es.', 'It is expensive; nonetheless I buy it.'],
+  'de23.8': ['Ich gehe ohnehin dorthin.', "I'm going there anyway."],
+  'de23.9': ['Das ist zweifelsohne richtig.', 'That is undoubtedly correct.'],
+  'de23.10': ['Es gibt eine Diskrepanz.', 'There is a discrepancy.'],
+  'de23.11': ['Infolgedessen stieg der Preis.', 'Consequently the price rose.'],
+  'de23.12': ['Ich stimme zu, mit einem Vorbehalt.', 'I agree, with one reservation.'],
 };
 
 export const DE_VOCAB: VocabItem[] = RAW_DE_VOCAB.map((item) => {

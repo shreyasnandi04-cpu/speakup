@@ -41,6 +41,8 @@ type Profile = {
   name: string;
   nativeLang: string;
   targetLang: string;
+  /** Optional class / group entered at registration, school-style. */
+  studentClass: string;
   /** Minutes per day the learner committed to at onboarding. */
   dailyGoalMin: number;
   onboarded: boolean;
@@ -149,6 +151,7 @@ const initialProfile: Profile = {
   name: '',
   nativeLang: 'en',
   targetLang: 'es',
+  studentClass: '',
   dailyGoalMin: 15,
   onboarded: false,
   studentId: '',

@@ -11,18 +11,38 @@ import { languageByCode } from '../engine/content';
 import { CEFR_LABEL } from '../engine/tower';
 import type { CefrLevel } from '../engine/mastery';
 import {
-  BAND_EXAM_PASS,
   BAND_MAX_ATTEMPTS,
   bandExamStatus,
   bandsWithContent,
   buildBandExam,
   levelsUpToBand,
 } from '../engine/bandexam';
-import { correctAnswer, promptFor, type Test } from '../engine/test';
+import { correctAnswer, promptFor, type Test, type TestQuestion } from '../engine/test';
 import { cn } from '../lib/cn';
 import { playFailure, playSuccess } from '../lib/audio';
 import { speak, stopSpeaking } from '../lib/speech';
 import { useStore } from '../store';
+
+/** Typed answers are checked leniently: fold umlauts, strip a leading article. */
+function normalizeDe(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[.,!?;:]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(der|die|das|den|dem|des|ein|eine|einen|einem|zum|zur|sich|ich)\s+/, '')
+    .trim();
+}
+
+function gradeAnswer(q: TestQuestion, given: string | undefined): boolean {
+  if (given == null) return false;
+  if (q.kind === 'produce' && q.typed) return normalizeDe(given) === normalizeDe(correctAnswer(q));
+  return given === correctAnswer(q);
+}
 
 /**
  * A CEFR band exam — cumulative and a bit harder. Passing it clears the whole
@@ -65,9 +85,16 @@ export function BandExamScreen() {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [draft, setDraft] = useState('');
   const scored = useRef(false);
 
   const q = test?.questions[index];
+
+  // Pre-fill the typed box when moving between questions (e.g. tapping Back).
+  useEffect(() => {
+    setDraft(answers[test?.questions[index]?.id ?? ''] ?? '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   useEffect(() => {
     if (q?.kind === 'listen') {
@@ -82,7 +109,7 @@ export function BandExamScreen() {
       (test?.questions ?? []).map((question) => ({
         question,
         given: answers[question.id],
-        correct: answers[question.id] === correctAnswer(question),
+        correct: gradeAnswer(question, answers[question.id]),
       })),
     [test, answers],
   );
@@ -146,7 +173,7 @@ export function BandExamScreen() {
               <Badge tone={passed ? 'mastery' : 'warn'}>
                 <span className="tnum">{Math.round(score * 100)}%</span>
               </Badge>
-              <span className="text-label text-fg-muted">pass mark {Math.round(BAND_EXAM_PASS * 100)}%</span>
+              <span className="text-label text-fg-muted">pass mark {Math.round(test.passMark * 100)}%</span>
             </div>
             <p className="max-w-sm text-label text-fg-muted">
               {passed
@@ -171,6 +198,12 @@ export function BandExamScreen() {
     if (index + 1 < test.questions.length) {
       window.setTimeout(() => setIndex((i) => i + 1), reduced ? 0 : 200);
     }
+  };
+
+  const commitTyped = () => {
+    if (!draft.trim()) return;
+    setAnswers((a) => ({ ...a, [q.id]: draft.trim() }));
+    if (index + 1 < test.questions.length) setIndex((i) => i + 1);
   };
 
   return (
@@ -216,23 +249,49 @@ export function BandExamScreen() {
               )}
             </div>
 
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {q.options.map((opt) => {
-                const chosen = answers[q.id] === opt;
-                return (
-                  <button
-                    key={opt}
-                    onClick={() => choose(opt)}
-                    className={cn(
-                      'flex min-h-[56px] items-center rounded-card px-4 text-left text-body transition-colors duration-200 cursor-pointer',
-                      chosen ? 'border border-primary bg-primary/15' : 'bg-elevated hairline hover:border-line-strong',
-                    )}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
+            {q.kind === 'produce' && q.typed ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  commitTyped();
+                }}
+                className="flex flex-col items-center gap-3"
+              >
+                <input
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Type the word…"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  className="w-full max-w-sm rounded-card bg-elevated px-4 py-3 text-center text-lead text-fg outline-none hairline transition-colors placeholder:text-fg-subtle focus-visible:border-primary"
+                />
+                <p className="text-micro text-fg-subtle">No options — write it. Umlauts: ae / oe / ue / ss.</p>
+                <Button type="submit" disabled={!draft.trim()}>
+                  {index + 1 < test.questions.length ? 'Next' : 'Done'}
+                </Button>
+              </form>
+            ) : (
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {q.options.map((opt) => {
+                  const chosen = answers[q.id] === opt;
+                  return (
+                    <button
+                      key={opt}
+                      onClick={() => choose(opt)}
+                      className={cn(
+                        'flex min-h-[56px] items-center rounded-card px-4 text-left text-body transition-colors duration-200 cursor-pointer',
+                        chosen ? 'border border-primary bg-primary/15' : 'bg-elevated hairline hover:border-line-strong',
+                      )}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </motion.div>
         </AnimatePresence>
       </Card>

@@ -14,8 +14,22 @@ import type { Test, TestQuestion } from './test';
  */
 
 export const BAND_EXAM_PASS = 0.85;
-const BAND_EXAM_QUESTIONS = 15;
 export const BAND_MAX_ATTEMPTS = 3;
+
+/*
+  Difficulty climbs with the band, so an exam actually feels like its CEFR level.
+  Higher bands ask more questions, demand a higher pass mark, and — from B1 up —
+  make the "produce" questions TYPED (write the word from a blank, no options),
+  which is far harder than picking one of four.
+*/
+const BAND_CONFIG: Record<CefrLevel, { pass: number; count: number; typed: boolean }> = {
+  A1: { pass: 0.8, count: 12, typed: false },
+  A2: { pass: 0.8, count: 14, typed: false },
+  B1: { pass: 0.85, count: 15, typed: true },
+  B2: { pass: 0.9, count: 16, typed: true },
+  C1: { pass: 0.9, count: 18, typed: true },
+  C2: { pass: 0.95, count: 20, typed: true },
+};
 
 export type BandFloor = { level: number; skillIds: string[]; band: CefrLevel };
 
@@ -135,23 +149,29 @@ export function buildBandExam(lang: string, band: CefrLevel): Test {
   const pool = skillIds.flatMap((id) => vocabForSkill(id));
   const langPool = vocabForLang(lang);
 
+  const cfg = BAND_CONFIG[band] ?? { pass: BAND_EXAM_PASS, count: 15, typed: false };
   const words = shuffle(pool);
-  const count = Math.min(BAND_EXAM_QUESTIONS, Math.max(words.length, 1));
+  const count = Math.min(cfg.count, Math.max(words.length, 1));
   const kinds = ['recall', 'produce', 'listen'] as const;
 
   const questions: TestQuestion[] = [];
   for (let i = 0; i < count; i++) {
     const item = words[i % words.length];
     const kind = kinds[i % kinds.length];
-    const key = kind === 'produce' ? 'term' : 'translation';
-    questions.push({ id: `b${i}-${item.id}`, kind, item, options: optionsFor(item, pool, langPool, key) });
+    if (kind === 'produce' && cfg.typed) {
+      // Typed production: write the word from a blank — no multiple-choice crutch.
+      questions.push({ id: `b${i}-${item.id}`, kind: 'produce', item, options: [], typed: true });
+    } else {
+      const key = kind === 'produce' ? 'term' : 'translation';
+      questions.push({ id: `b${i}-${item.id}`, kind, item, options: optionsFor(item, pool, langPool, key) });
+    }
   }
 
   return {
     level: floors.length ? floors[floors.length - 1].level : 1,
     skillIds,
     questions,
-    passMark: BAND_EXAM_PASS,
+    passMark: cfg.pass,
     isGatekeeper: false,
   };
 }
