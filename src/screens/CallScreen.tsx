@@ -764,90 +764,84 @@ function Setup({
   const reduced = useReducedMotion();
 
   return (
-    <motion.div
-      variants={staggerParent(4)}
-      initial="hidden"
-      animate="show"
-      className="flex flex-col gap-5"
-    >
+    <motion.div variants={staggerParent(3)} initial="hidden" animate="show" className="flex flex-col gap-5">
       <motion.div variants={reduced ? staticVariants : riseIn}>
-        <h2 className="text-headline">Call Ping</h2>
-        <p className="mt-1.5 max-w-xl text-body text-fg-muted">
-          Practise a live conversation with your AI character. Ping stays on screen, listens to
-          your reply, keeps captions visible, and gives a short debrief after the call.
+        <h2 className="text-headline font-bold tracking-tight">Call Ping</h2>
+        <p className="mt-1 max-w-xl text-body text-fg-muted">
+          Pick a real-life moment. Ping plays the other person, you answer out loud, and you get a
+          debrief at the end. Spoken answers earn XP.
         </p>
       </motion.div>
 
-      <motion.div variants={reduced ? staticVariants : riseIn}>
-        <Card padded={false} className="overflow-hidden">
-          <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="relative min-h-[280px] overflow-hidden bg-gradient-to-b from-elevated to-surface p-6">
-              <Badge tone="mastery">Pet-style companion call</Badge>
-              <h3 className="mt-4 text-title">Ping is ready to call</h3>
-              <p className="mt-1 max-w-md text-label text-fg-muted">
-                This works like your roaming companion: Ping stays on his little floor, moves
-                around while idle, reacts while you speak, and answers in a call bubble.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <Badge>Live captions</Badge>
-                <Badge>Mic practice</Badge>
-                <Badge>Debrief</Badge>
-              </div>
-            </div>
-            <div className="relative min-h-[280px] overflow-hidden border-t border-line bg-bg lg:border-l lg:border-t-0">
-              <div className="absolute left-5 right-5 top-5 rounded-2xl rounded-br-sm border border-line bg-bg/85 px-3.5 py-2.5 text-label font-medium text-fg shadow-e1">
-                Pick a scene and I will call you.
-              </div>
-              <motion.div
-                style={{ x: '-50%' }}
-              className="absolute bottom-[18px] z-20 grid h-[142px] w-[132px] place-items-center"
-                animate={reduced ? { left: '50%' } : { left: ['44%', '62%', '38%', '50%'], y: [0, -2, 0] }}
-                transition={reduced ? undefined : { duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-              >
-                <span className="absolute bottom-2 h-4 w-24 rounded-[4px] bg-overlay/22" />
-                <PingCharacterArt action="wave" size={126} boosted reduced={!!reduced} />
-              </motion.div>
-            </div>
-          </div>
-        </Card>
-      </motion.div>
-
-      <motion.div variants={reduced ? staticVariants : riseIn}>
-        <Card>
-          <CardHeader title="What are you practising?" />
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {scenarios.map((s) => {
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <motion.div variants={reduced ? staticVariants : riseIn}>
+          <p className="mb-2.5 px-1 text-micro font-semibold uppercase tracking-widest text-fg-subtle">Choose a scene</p>
+          <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Call scene">
+            {scenarios.map((s, i) => {
               const active = s.id === scenario.id;
               return (
                 <button
                   key={s.id}
+                  role="radio"
+                  aria-checked={active}
                   onClick={() => onScenario(s)}
-                  aria-pressed={active}
                   className={cn(
-                    'min-h-[76px] cursor-pointer rounded-card p-3.5 text-left transition-colors duration-200',
-                    active ? 'border border-primary/45 bg-primary/10' : 'bg-elevated hairline hover:border-line-strong',
+                    'flex min-h-[76px] cursor-pointer items-start gap-3 rounded-card p-3.5 text-left transition-colors duration-200',
+                    active ? 'border border-primary/50 bg-primary/10' : 'bg-surface/80 hairline hover:border-line-strong',
                   )}
                 >
-                  <p className="text-body font-medium">{s.label}</p>
-                  <p className="mt-1 text-micro text-fg-muted">{s.goal}</p>
+                  <span
+                    className={cn(
+                      'tnum grid h-8 w-8 shrink-0 place-items-center rounded-full text-micro font-bold',
+                      active ? 'bg-primary text-on-primary' : 'bg-elevated text-fg-subtle hairline',
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-body font-semibold leading-snug">{s.label}</span>
+                    <span className="mt-0.5 block text-micro text-fg-muted">{s.goal}</span>
+                  </span>
                 </button>
               );
             })}
           </div>
-        </Card>
-      </motion.div>
+        </motion.div>
 
-      <motion.div variants={reduced ? staticVariants : riseIn} className="flex flex-col gap-3">
-        {!supported && (
-          <p className="rounded-card border border-warn/30 bg-warn/10 px-4 py-3 text-label text-warn">
-            This browser has no speech recognition. Calls work best in Chrome or Edge; elsewhere
-            Ping can show the scene, but cannot hear your voice.
-          </p>
-        )}
-        <Button size="lg" onClick={onStart} icon={<CallIcon size={19} />}>
-          Call Ping
-        </Button>
-      </motion.div>
+        <motion.div variants={reduced ? staticVariants : riseIn} className="lg:sticky lg:top-6">
+          <Card padded={false} className="overflow-hidden">
+            <div className="relative h-[200px] overflow-hidden bg-gradient-to-b from-elevated to-surface">
+              <div className="absolute left-4 right-4 top-4 rounded-2xl rounded-bl-sm bg-surface px-3.5 py-2.5 text-label font-medium text-fg shadow-e1 hairline">
+                {scenario.label}? I’ll start, you answer.
+              </div>
+              <motion.div
+                style={{ x: '-50%' }}
+                className="absolute bottom-2 grid place-items-center"
+                animate={reduced ? { left: '50%' } : { left: ['46%', '56%', '44%', '50%'], y: [0, -2, 0] }}
+                transition={reduced ? undefined : { duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+              >
+                <PingCharacterArt action="wave" size={112} boosted reduced={!!reduced} />
+              </motion.div>
+            </div>
+            <div className="p-5">
+              <p className="text-micro font-semibold uppercase tracking-widest text-primary">Your goal</p>
+              <p className="mt-1 text-body font-medium">{scenario.goal}</p>
+              <ul className="mt-4 flex flex-col gap-1.5 text-micro text-fg-muted">
+                <li>• Captions stay on while you talk</li>
+                <li>• Corrections and new words in the debrief</li>
+              </ul>
+              {!supported && (
+                <p className="mt-4 rounded-card border border-warn/30 bg-warn/10 px-3 py-2.5 text-micro text-warn">
+                  This browser can’t hear you. Open SpeakUp in Chrome or Edge to talk to Ping.
+                </p>
+              )}
+              <Button block size="lg" className="mt-5" onClick={onStart} icon={<CallIcon size={19} />}>
+                Start call
+              </Button>
+            </div>
+          </Card>
+        </motion.div>
+      </div>
     </motion.div>
   );
 }
