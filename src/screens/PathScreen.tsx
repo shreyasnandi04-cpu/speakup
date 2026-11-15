@@ -140,7 +140,8 @@ export function PathScreen() {
               rank={rankFor(tower.built, tower.height)}
               band={bands[currentBandIdx]}
               nextFloor={nextFloor}
-              nextLabel={currentSkill?.label}
+              nextLabel={nextFloor?.title ?? currentSkill?.label}
+              nextFocus={nextFloor?.focus}
               streak={streak}
               retestDue={tower.retestDue}
               onStart={() => nextFloor && navigate(`/app/lesson/${nextFloor.level}`)}
@@ -151,7 +152,9 @@ export function PathScreen() {
           <div className="flex items-end justify-between gap-3 px-1">
             <div>
               <h2 className="text-title">Your path</h2>
-              <p className="mt-0.5 text-label text-fg-muted">Six stages from A1 to C2. Tap a stage to open its lessons.</p>
+              <p className="mt-0.5 text-label text-fg-muted">
+                Six stages, A1 to C2. Each stage is five units of ten lessons, and every unit ends in a check.
+              </p>
             </div>
           </div>
 
@@ -241,7 +244,7 @@ export function PathScreen() {
                           Stage cleared. Tap any lesson to practise it again.
                         </p>
                       )}
-                      <PathMap tower={{ ...tower, floors: band.floors }} onSelect={openFloor} />
+                      <UnitList tower={tower} floors={band.floors} onSelect={openFloor} />
                     </div>
                   </motion.div>
                 )}
@@ -286,11 +289,13 @@ function ContinueHero({
   band,
   nextFloor,
   nextLabel,
+  nextFocus,
   streak,
   retestDue,
   onStart,
   onSpeak,
 }: {
+  nextFocus?: Floor['focus'];
   langName: string;
   nativeName: string;
   rank: string;
@@ -321,7 +326,9 @@ function ContinueHero({
             {retestDue > 0 && <Badge tone="warn">{retestDue} to re-test</Badge>}
           </div>
           <p className="mt-4 text-micro font-semibold uppercase tracking-widest text-fg-subtle">
-            {nextFloor ? `Continue · Lesson ${nextFloor.level}` : 'Stage complete'}
+            {nextFloor
+              ? `Up next · Lesson ${nextFloor.level}${nextFocus ? ` · ${nextFocus}` : ''}`
+              : 'Stage complete'}
           </p>
           <h2 className="mt-1 font-display text-headline font-bold text-balance">
             {nextFloor ? nextLabel ?? 'Your next lesson' : `You cleared ${band?.band ?? 'this stage'}`}
@@ -429,5 +436,116 @@ function FourSkillsCard({
         Each skill needs {C2_EVIDENCE_TARGET} clean attempts at {Math.round(C2_PASS_MARK * 100)}%+ to graduate.
       </p>
     </Card>
+  );
+}
+
+/* ───────────────────────────── Units inside a stage ───────────────────────────── */
+
+const UNIT_SIZE = 10;
+
+/**
+ * A stage is 50 lessons: five cycles through the same ten themes. Showing all
+ * fifty as one winding path made a 12,000px scroll, so the stage is split into
+ * those cycles. Only the unit you are in is drawn as a path; finished units
+ * fold to a line, and units ahead preview their topics.
+ */
+function UnitList({
+  tower,
+  floors,
+  onSelect,
+}: {
+  tower: ReturnType<typeof computeLessonTower>;
+  floors: Floor[];
+  onSelect: (floor: Floor) => void;
+}) {
+  const reduced = useReducedMotion();
+  const units = useMemo(() => {
+    const out: Floor[][] = [];
+    for (let i = 0; i < floors.length; i += UNIT_SIZE) out.push(floors.slice(i, i + UNIT_SIZE));
+    return out;
+  }, [floors]);
+  const currentIdx = useMemo(() => {
+    const idx = units.findIndex((u) => u.some((f) => !f.complete));
+    return idx === -1 ? units.length - 1 : idx;
+  }, [units]);
+  const [openState, setOpen] = useState<number | null | undefined>(undefined);
+  const open = openState === undefined ? currentIdx : openState;
+
+  return (
+    <div className="flex flex-col gap-2 pt-2">
+      {units.map((unit, i) => {
+        const done = unit.filter((f) => f.complete).length;
+        const allDone = done === unit.length;
+        const locked = unit[0].locked;
+        const isOpen = open === i;
+        const isCurrent = i === currentIdx && !allDone;
+        const topics = [...new Set(unit.map((f) => f.title.replace(/ · Cycle \d+$/, '')))];
+        return (
+          <div
+            key={unit[0].level}
+            className={cn(
+              'rounded-card transition-colors',
+              isOpen ? 'bg-bg/40 hairline' : 'hover:bg-elevated/40',
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : i)}
+              aria-expanded={isOpen}
+              className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left"
+            >
+              <span
+                className={cn(
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-full text-label font-bold',
+                  allDone
+                    ? 'bg-mastery/15 text-mastery'
+                    : isCurrent
+                      ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
+                      : 'bg-elevated text-fg-subtle hairline',
+                )}
+              >
+                {allDone ? <CheckIcon size={16} strokeWidth={2.5} /> : locked ? <LockIcon size={14} /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-label font-semibold">Unit {i + 1}</span>
+                  <span className="tnum text-micro text-fg-subtle">
+                    Lessons {unit[0].level}–{unit[unit.length - 1].level} · {done}/{unit.length}
+                  </span>
+                  {isCurrent && <Badge tone="primary">Current</Badge>}
+                </span>
+                {!isOpen && (
+                  <span className="mt-0.5 block truncate text-micro text-fg-muted">
+                    {i === 0
+                      ? topics.join(' · ')
+                      : `Pass ${i + 1} through the ${topics.length} topics, with less help`}
+                  </span>
+                )}
+              </span>
+              <ArrowRightIcon
+                size={16}
+                className={cn('shrink-0 text-fg-subtle transition-transform duration-300', isOpen ? 'rotate-90' : 'rotate-0')}
+              />
+            </button>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  key="unit"
+                  initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+                  exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  transition={{ duration: reduced ? 0.1 : 0.3, ease: [0.16, 1, 0.3, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-1 pb-4 pt-8">
+                    <PathMap tower={{ ...tower, floors: unit }} onSelect={onSelect} />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+    </div>
   );
 }

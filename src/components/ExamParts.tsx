@@ -1,19 +1,13 @@
 import { cn } from '../lib/cn';
-import { BrainIcon, LettersIcon, MicIcon, SpeakerIcon } from './ui/Icons';
+import { SKILL_ICONS } from './skillIcons';
 import { EXAM_PARTS, type ExamPartId } from '../engine/test';
 
-const ICONS = {
-  reading: BrainIcon,
-  listening: SpeakerIcon,
-  writing: LettersIcon,
-  speaking: MicIcon,
-} as const;
 
 export function ExamParts({ active }: { active: ExamPartId }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Exam parts">
       {EXAM_PARTS.map((part) => {
-        const Icon = ICONS[part.id];
+        const Icon = SKILL_ICONS[part.id];
         const current = part.id === active;
         return (
           <div

@@ -2,9 +2,9 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useMemo } from 'react';
 import { duration, ease } from '../design/motion';
 import type { Floor, Tower } from '../engine/tower';
-import { MILESTONE_EVERY } from '../engine/tower';
 import { cn } from '../lib/cn';
 import { CheckIcon, SparkIcon } from './ui/Icons';
+import { SKILL_ICONS } from './skillIcons';
 
 /**
  * The road map.
@@ -31,6 +31,7 @@ export function PathMap({
   tower: Tower;
   onSelect?: (floor: Floor) => void;
 }) {
+  // The slice's last node closes the unit: it is the unit check.
   const reduced = useReducedMotion();
   const floors = tower.floors;
 
@@ -99,7 +100,10 @@ export function PathMap({
       {floors.map((floor, i) => {
         const isCurrent = floor.level === tower.built + 1;
         const x = offsetFor(i);
-        const isMilestone = floor.level % MILESTONE_EVERY === 0 || floor.level === tower.height;
+        const isMilestone = i === floors.length - 1;
+        const FocusIcon = SKILL_ICONS[floor.focus];
+        // Caption sits on the side with more room: opposite the node's swing.
+        const captionLeft = x > 0;
 
         return (
           <div
@@ -110,15 +114,28 @@ export function PathMap({
               transform: `translateX(calc(-50% + ${x}px))`,
             }}
           >
-            {/* "START" flag over the current node, like the reference. */}
             {isCurrent && (
               <motion.span
-                className="absolute -top-7 whitespace-nowrap rounded-pill bg-primary px-2.5 py-1 text-micro font-bold text-on-primary shadow-e2"
+                className="absolute -top-7 whitespace-nowrap rounded-pill bg-primary px-2.5 py-1 text-micro font-bold uppercase tracking-wider text-on-primary shadow-e2"
                 animate={reduced ? undefined : { y: [0, -3, 0] }}
                 transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
               >
-                START
+                Start
               </motion.span>
+            )}
+            {isCurrent && (
+              <span
+                className={cn(
+                  'absolute top-1/2 hidden w-40 -translate-y-1/2 rounded-card bg-surface px-3 py-2 shadow-e2 hairline sm:block',
+                  captionLeft ? 'right-[calc(100%+14px)] text-right' : 'left-[calc(100%+14px)]',
+                )}
+                style={{ marginTop: -6 }}
+              >
+                <span className="block text-micro font-semibold uppercase tracking-widest text-primary">
+                  {floor.focus}
+                </span>
+                <span className="mt-0.5 block text-label font-semibold leading-snug text-fg">{floor.title}</span>
+              </span>
             )}
 
             <motion.button
@@ -134,8 +151,8 @@ export function PathMap({
               whileTap={floor.locked || reduced ? undefined : { scale: 0.93 }}
               aria-label={
                 floor.locked
-                  ? `Level ${floor.level}, locked`
-                  : `Level ${floor.level}, ${Math.round(floor.progress * 100)} percent${floor.complete ? ', complete' : ''}`
+                  ? `Lesson ${floor.level}: ${floor.title}, locked`
+                  : `Lesson ${floor.level}: ${floor.title}, ${floor.focus}${floor.complete ? ', complete' : ''}`
               }
               className={cn(
                 'relative grid place-items-center rounded-full transition-colors',
@@ -178,7 +195,8 @@ export function PathMap({
               </span>
 
               {/* Progress ring around a partially-done node. */}
-              {!floor.complete && floor.progress > 0.02 && (
+              {/* Only lessons you've actually begun: the mastery prior alone is ~30%. */}
+              {!floor.complete && floor.started && floor.progress > 0.02 && (
                 <svg className="absolute -inset-1.5" viewBox="0 0 100 100" aria-hidden="true">
                   <circle
                     cx="50"
@@ -205,6 +223,18 @@ export function PathMap({
                   !
                 </motion.span>
               )}
+              {/* Which of the four skills this lesson trains. */}
+              {!isMilestone && (
+                <span
+                  className={cn(
+                    'absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-surface',
+                    floor.complete ? 'bg-mastery text-bg' : isCurrent ? 'bg-surface text-primary' : 'bg-surface text-fg-subtle',
+                  )}
+                  aria-hidden
+                >
+                  <FocusIcon size={12} />
+                </span>
+              )}
             </motion.button>
 
             {/* Cleared levels read from the green check + the band header's
@@ -217,7 +247,7 @@ export function PathMap({
                   floor.complete ? 'text-mastery' : 'text-warn',
                 )}
               >
-                Milestone
+                Unit check
               </span>
             )}
           </div>

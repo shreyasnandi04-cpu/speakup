@@ -343,6 +343,10 @@ export function LeagueCard() {
   const rookAhead = !!rookRow && rookRow.xp > myXp;
   const gap = rookRow ? Math.abs(rookRow.xp - myXp) : 0;
   const zone = myRank <= PROMOTE ? 'promote' : myRank > rows.length - DEMOTE ? 'demote' : 'safe';
+  // Compact by default: the podium plus you and your neighbours. The full
+  // table is one tap away; ten rows in the side rail drowned the path.
+  const [showAll, setShowAll] = useState(false);
+  const visible = (rank: number) => showAll || rank <= PROMOTE || Math.abs(rank - myRank) <= 1;
 
   return (
     <Card>
@@ -390,14 +394,22 @@ export function LeagueCard() {
           const rank = i + 1;
           const promote = rank <= PROMOTE;
           const demote = rank > rows.length - DEMOTE;
+          if (!visible(rank)) {
+            // One ellipsis per hidden run, not one per hidden row.
+            return visible(rank - 1) ? (
+              <li key={r.id} className="py-0.5 text-center text-micro text-fg-subtle" aria-hidden>
+                ⋯
+              </li>
+            ) : null;
+          }
           return (
             <li key={r.id}>
-              {rank === PROMOTE + 1 && (
+              {showAll && rank === PROMOTE + 1 && (
                 <p className="my-1 text-center text-micro font-semibold uppercase tracking-widest text-mastery/80">
                   Promotion zone
                 </p>
               )}
-              {rank === rows.length - DEMOTE + 1 && (
+              {showAll && rank === rows.length - DEMOTE + 1 && (
                 <p className="my-1 text-center text-micro font-semibold uppercase tracking-widest text-danger/80">
                   Demotion zone
                 </p>
@@ -441,9 +453,16 @@ export function LeagueCard() {
           );
         })}
       </ol>
+      <button
+        type="button"
+        onClick={() => setShowAll((v) => !v)}
+        className="mt-2 w-full cursor-pointer rounded-pill py-1.5 text-micro font-semibold text-primary transition-colors hover:bg-primary/8"
+      >
+        {showAll ? 'Show less' : `Show all ${rows.length}`}
+      </button>
 
       <p className="mt-3 text-micro text-fg-subtle">
-        Prototype: Rook and the other rivals are simulated until online accounts exist. Your XP is real and resets every Monday.
+        Rivals are simulated for now; your XP is real and resets every Monday.
       </p>
     </Card>
   );
