@@ -1,6 +1,6 @@
 import type { CefrLevel } from './mastery';
 import { vocabForLang, vocabForSkill, type VocabItem } from './content';
-import { CEFR_ORDER, floorBand, floorPlan, type Floor } from './tower';
+import { CEFR_ORDER, floorBandForLevel, floorPlan, lessonLevelsInBand } from './tower';
 import type { Test, TestQuestion } from './test';
 
 /**
@@ -22,14 +22,28 @@ export const BAND_MAX_ATTEMPTS = 3;
   make the "produce" questions TYPED (write the word from a blank, no options),
   which is far harder than picking one of four.
 */
-const BAND_CONFIG: Record<CefrLevel, { pass: number; count: number; typed: boolean }> = {
-  A1: { pass: 0.8, count: 12, typed: false },
-  A2: { pass: 0.8, count: 14, typed: false },
-  B1: { pass: 0.85, count: 15, typed: true },
-  B2: { pass: 0.9, count: 16, typed: true },
-  C1: { pass: 0.9, count: 18, typed: true },
-  C2: { pass: 0.95, count: 20, typed: true },
+/*
+  Counts are multiples of four so reading, listening, writing and speaking each
+  get an equal section of at least five questions. With only three per section
+  a single slip decided the whole skill.
+*/
+const BAND_CONFIG: Record<CefrLevel, { pass: number; count: number }> = {
+  A1: { pass: 0.8, count: 20 },
+  A2: { pass: 0.8, count: 20 },
+  B1: { pass: 0.85, count: 24 },
+  B2: { pass: 0.9, count: 24 },
+  C1: { pass: 0.9, count: 28 },
+  C2: { pass: 0.95, count: 32 },
 };
+
+/**
+ * Every section (reading, listening, writing, speaking) must clear this on its
+ * own, on top of the overall mark: 70% at A1 rising to 85% at C2. A strong
+ * reader can no longer carry a weak speaker through.
+ */
+export function sectionPassMark(overallPass: number): number {
+  return Math.round((overallPass - 0.1) * 100) / 100;
+}
 
 export type BandFloor = { level: number; skillIds: string[]; band: CefrLevel };
 
@@ -63,8 +77,7 @@ function optionsFor(
 /** Every floor of a language tagged with its CEFR band (content-derived, no state). */
 export function bandFloors(lang: string): BandFloor[] {
   return floorPlan(lang).map((skillIds, i) => {
-    const floorLike = { level: i + 1, skillIds, isMilestone: false } as Floor;
-    return { level: i + 1, skillIds, band: floorBand(floorLike) };
+    return { level: i + 1, skillIds, band: floorBandForLevel(i + 1) };
   });
 }
 
@@ -89,8 +102,18 @@ export function levelsUpToBand(lang: string, band: CefrLevel): number[] {
     .map((f) => f.level);
 }
 
-/** A band's lessons are "complete" once every word it teaches has been introduced. */
-export function bandLessonsComplete(lang: string, band: CefrLevel, introduced: string[]): boolean {
+/** A band's lessons are complete only after all 50 lesson checkpoints are finished. */
+export function bandLessonsComplete(
+  lang: string,
+  band: CefrLevel,
+  introduced: string[],
+  completedLessons: string[] = [],
+): boolean {
+  const levels = lessonLevelsInBand(band);
+  const completed = new Set(completedLessons);
+  const lessonCheckpointsDone = levels.every((level) => completed.has(`${lang}.${level}`));
+  if (!lessonCheckpointsDone) return false;
+
   const set = new Set(introduced);
   const vocab = bandFloors(lang)
     .filter((f) => f.band === band)
@@ -116,26 +139,27 @@ export function bandExamStatus(
     clearedBands: string[];
     bandFails: Record<string, number>;
     introduced: string[];
+    completedLessons: string[];
   },
 ): BandExamState {
-  const { contentBands, clearedBands, bandFails, introduced } = opts;
+  const { contentBands, clearedBands, bandFails, introduced, completedLessons } = opts;
   if (!contentBands.includes(band)) return { status: 'coming-soon', attemptsLeft: null };
 
   const key = `${lang}.${band}`;
   if (clearedBands.includes(key)) return { status: 'cleared', attemptsLeft: null };
 
-  const lessonsDone = bandLessonsComplete(lang, band, introduced);
+  const lessonsDone = bandLessonsComplete(lang, band, introduced, completedLessons);
   const fails = bandFails[key] ?? 0;
 
   if (fails >= BAND_MAX_ATTEMPTS && !lessonsDone) return { status: 'locked-out', attemptsLeft: 0 };
 
-  // Eligible to attempt if it's the first band, any lower band is cleared
-  // (so you can skip ahead), or you've finished this band's lessons.
+  // A chapter exam opens only after its lesson checkpoints and lower chapter
+  // certification are complete. There are no surprise test walls in the path.
   const pos = contentBands.indexOf(band);
   const anyLowerCleared = contentBands.some(
     (b, i) => i < pos && clearedBands.includes(`${lang}.${b}`),
   );
-  const eligible = pos === 0 || anyLowerCleared || lessonsDone;
+  const eligible = lessonsDone && (pos === 0 || anyLowerCleared);
   if (!eligible) return { status: 'locked', attemptsLeft: null };
 
   return { status: 'available', attemptsLeft: lessonsDone ? null : Math.max(0, BAND_MAX_ATTEMPTS - fails) };
@@ -149,21 +173,22 @@ export function buildBandExam(lang: string, band: CefrLevel): Test {
   const pool = skillIds.flatMap((id) => vocabForSkill(id));
   const langPool = vocabForLang(lang);
 
-  const cfg = BAND_CONFIG[band] ?? { pass: BAND_EXAM_PASS, count: 15, typed: false };
-  const words = shuffle(pool);
-  const count = Math.min(cfg.count, Math.max(words.length, 1));
-  const kinds = ['recall', 'produce', 'listen'] as const;
+  const cfg = BAND_CONFIG[band] ?? { pass: BAND_EXAM_PASS, count: 16 };
+  const words = shuffle(pool.length ? pool : langPool);
+  const count = Math.max(4, cfg.count);
+  const kinds = ['recall', 'listen', 'produce', 'speak'] as const;
 
   const questions: TestQuestion[] = [];
   for (let i = 0; i < count; i++) {
     const item = words[i % words.length];
     const kind = kinds[i % kinds.length];
-    if (kind === 'produce' && cfg.typed) {
-      // Typed production: write the word from a blank — no multiple-choice crutch.
+    if (kind === 'speak') {
+      questions.push({ id: `b${i}-${item.id}`, kind, item, options: [] });
+    } else if (kind === 'produce') {
+      // Writing is always typed in an exam — no multiple-choice crutch.
       questions.push({ id: `b${i}-${item.id}`, kind: 'produce', item, options: [], typed: true });
     } else {
-      const key = kind === 'produce' ? 'term' : 'translation';
-      questions.push({ id: `b${i}-${item.id}`, kind, item, options: optionsFor(item, pool, langPool, key) });
+      questions.push({ id: `b${i}-${item.id}`, kind, item, options: optionsFor(item, pool, langPool, 'translation') });
     }
   }
 

@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion';
+import { useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
-import { CloseIcon } from './ui/Icons';
+import { BuildingIcon, CloseIcon, FlameIcon, GemIcon, GraphIcon, SparkIcon } from './ui/Icons';
 import { playSuccess, playFailure } from '../lib/audio';
 
 type ShopModalProps = {
@@ -15,7 +16,7 @@ type ShopItem = {
   title: string;
   desc: string;
   price: number;
-  icon: string;
+  icon: ReactNode;
 };
 
 const SHOP_ITEMS: ShopItem[] = [
@@ -24,21 +25,35 @@ const SHOP_ITEMS: ShopItem[] = [
     title: 'Streak Freeze',
     desc: 'Keeps your daily streak active even if you skip a day of practice.',
     price: 100,
-    icon: '❄️',
+    icon: <FlameIcon size={24} className="text-warn" />,
   },
   {
     id: 'holo_frame',
     title: 'Holographic Frame',
     desc: 'Equips a glowing futuristic neon border around your persona avatars.',
     price: 250,
-    icon: '🔮',
+    icon: <SparkIcon size={24} className="text-info" />,
   },
   {
     id: 'double_nothing',
     title: 'Double or Nothing',
     desc: 'Bet 50 Gems to earn 100 Gems back if you log in and practice tomorrow.',
     price: 50,
-    icon: '🎲',
+    icon: <GraphIcon size={24} className="text-primary" />,
+  },
+  {
+    id: 'ping_celebration',
+    title: 'Ping Celebration Pack',
+    desc: 'Unlocks bigger celebration reactions when you complete a practice mission.',
+    price: 140,
+    icon: <SparkIcon size={24} className="text-mastery" />,
+  },
+  {
+    id: 'builders_kit',
+    title: "Builder's Toolkit",
+    desc: 'Gives Ping a special construction animation whenever your tower rises.',
+    price: 180,
+    icon: <BuildingIcon size={24} className="text-warn" />,
   },
 ];
 
@@ -46,6 +61,7 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
   const gems = useStore((s) => s.gems);
   const inventory = useStore((s) => s.inventory);
   const buyItem = useStore((s) => s.buyItem);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -56,13 +72,14 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
       const ok = buyItem(item.id, item.price);
       if (ok) {
         playSuccess();
-        alert(`Successfully purchased ${item.title}!`);
+        setNotice(`${item.title} added to your inventory.`);
       } else {
         playFailure();
+        setNotice('That item is no longer available.');
       }
     } else {
       playFailure();
-      alert("You don't have enough Gems! Keep practicing to earn more.");
+      setNotice('You need more gems for that item.');
     }
   };
 
@@ -88,12 +105,12 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
         <Card padded={false} className="border-0">
           <div className="flex items-center justify-between p-5 border-b border-line">
             <h3 className="text-title font-semibold flex items-center gap-2">
-              <span className="text-warn">💎</span>
+              <GemIcon size={18} className="text-info" />
               Gems Shop
             </h3>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1 bg-elevated border border-line px-3 py-1 rounded-pill text-label font-bold text-fg">
-                <span>💎</span>
+                <GemIcon size={15} className="text-info" />
                 <span className="tnum">{gems}</span>
               </div>
               <button
@@ -115,7 +132,7 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
                   className="flex items-center justify-between gap-4 p-4 rounded-card bg-elevated hairline hover:border-line-strong transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <span className="text-display leading-none shrink-0">{item.icon}</span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-bg">{item.icon}</span>
                     <div className="min-w-0">
                       <p className="font-display text-body font-semibold truncate">{item.title}</p>
                       <p className="text-micro text-fg-muted mt-0.5 leading-normal">{item.desc}</p>
@@ -128,8 +145,9 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
                       disabled={bought}
                       onClick={() => handlePurchase(item)}
                       className={bought ? '' : 'glow-primary'}
+                      icon={!bought ? <GemIcon size={15} /> : undefined}
                     >
-                      {bought ? 'Owned' : `💎 ${item.price}`}
+                      {bought ? 'Owned' : item.price.toString()}
                     </Button>
                   </div>
                 </div>
@@ -137,9 +155,9 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
             })}
           </div>
 
-          <div className="p-5 border-t border-line bg-elevated/40 text-center">
+          <div className="border-t border-line bg-elevated/40 p-5 text-center">
             <p className="text-micro text-fg-subtle">
-              Every correct answer in drills and speech practices awards you Gems!
+              {notice ?? 'Every correct answer in drills and speech practice awards gems.'}
             </p>
           </div>
         </Card>

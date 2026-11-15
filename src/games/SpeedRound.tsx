@@ -6,7 +6,9 @@ import { answerFeedback, popIn, spring, staticVariants } from '../design/motion'
 import { type VocabItem } from '../engine/content';
 import { cn } from '../lib/cn';
 import { useStore, useTaughtVocab } from '../store';
-import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { EmptyGame, GameFrame, ResultsPanel, type GameResult } from './shared';
+import { rotateByNonce, shuffle } from './utils';
+import { playClick, playFailure, playSuccess } from '../lib/audio';
 
 const ROUND_SECONDS = 45;
 
@@ -29,12 +31,13 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
   const [bestCombo, setBestCombo] = useState(0);
   const [score, setScore] = useState(0);
   const [flash, setFlash] = useState<null | 'correct' | 'wrong'>(null);
+  const [locked, setLocked] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
   const tally = useRef({ correct: 0, total: 0, skills: new Set<string>() });
   const shownAt = useRef(Date.now());
 
   const deck = useMemo(() => {
-    const pool = taught;
+    const pool = rotateByNonce(taught, seed);
     // Repeat the pool so a fast player never runs out mid-round.
     return [...shuffle(pool), ...shuffle(pool), ...shuffle(pool)];
   }, [taught, seed]);
@@ -70,6 +73,7 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
 
   useEffect(() => {
     shownAt.current = Date.now();
+    setLocked(false);
   }, [index]);
 
   if (!deck.length) return <EmptyGame onExit={onExit} />;
@@ -119,7 +123,9 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
   }
 
   const choose = (option: string) => {
-    if (!current) return;
+    if (!current || locked || remaining <= 0) return;
+    playClick();
+    setLocked(true);
     const isCorrect = option === current.translation;
 
     tally.current.total += 1;
@@ -135,9 +141,11 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
       setBestCombo((b) => Math.max(b, nextCombo));
       setScore((s) => s + Math.round(10 * multiplier));
       setFlash('correct');
+      playSuccess();
     } else {
       setCombo(0);
       setFlash('wrong');
+      playFailure();
     }
 
     window.setTimeout(() => setFlash(null), reduced ? 40 : 260);
@@ -217,13 +225,20 @@ export function SpeedRound({ onExit }: { onExit: () => void }) {
 
         <div className="grid gap-2.5 sm:grid-cols-2">
           {options.map((opt) => (
-            <button
+            <motion.button
               key={opt}
               onClick={() => choose(opt)}
-              className="flex min-h-[56px] cursor-pointer items-center rounded-card bg-elevated px-4 text-left text-body hairline transition-colors duration-150 hover:border-line-strong"
+              disabled={locked}
+              whileHover={!locked && !reduced ? { y: -2 } : undefined}
+              whileTap={!locked && !reduced ? { scale: 0.98 } : undefined}
+              transition={reduced ? { duration: 0 } : spring.crisp}
+              className={cn(
+                'flex min-h-[56px] cursor-pointer items-center rounded-card bg-elevated px-4 text-left text-body hairline transition-colors duration-150 hover:border-line-strong',
+                'disabled:cursor-default disabled:opacity-70',
+              )}
             >
               {opt}
-            </button>
+            </motion.button>
           ))}
         </div>
       </motion.div>

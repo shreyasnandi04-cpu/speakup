@@ -66,6 +66,11 @@ export function VocalSonar({ active }: VocalSonarProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // The sonar should inherit the active gold accent instead of carrying the
+    // old violet palette into the otherwise warm product theme.
+    const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '233 166 60';
+    const color = (alpha: number) => `rgb(${primary} / ${alpha})`;
+
     let animationFrameId: number;
 
     const resize = () => {
@@ -127,7 +132,7 @@ export function VocalSonar({ active }: VocalSonarProps) {
       }
 
       // Draw radar grid rings
-      ctx.strokeStyle = 'rgba(129, 132, 246, 0.08)';
+      ctx.strokeStyle = color(0.08);
       ctx.lineWidth = 1;
       for (let r = 0.25; r <= 1.0; r += 0.25) {
         ctx.beginPath();
@@ -154,8 +159,8 @@ export function VocalSonar({ active }: VocalSonarProps) {
         ctx.lineTo(sweepX, sweepY);
         
         const gradient = ctx.createRadialGradient(cx, cy, 2, cx, cy, radius);
-        gradient.addColorStop(0, 'rgba(129, 132, 246, 0.45)');
-        gradient.addColorStop(1, 'rgba(129, 132, 246, 0.01)');
+        gradient.addColorStop(0, color(0.45));
+        gradient.addColorStop(1, color(0.01));
         
         ctx.strokeStyle = gradient;
         ctx.lineWidth = 2.5;
@@ -180,7 +185,7 @@ export function VocalSonar({ active }: VocalSonarProps) {
         ctx.lineTo(x2, y2);
       }
 
-      ctx.strokeStyle = active ? 'rgba(129, 132, 246, 0.75)' : 'rgba(129, 132, 246, 0.2)';
+      ctx.strokeStyle = active ? color(0.75) : color(0.2);
       ctx.lineWidth = 2.0;
       ctx.stroke();
 
@@ -188,15 +193,15 @@ export function VocalSonar({ active }: VocalSonarProps) {
       const pulseSize = 6 + (meanFreq / 255) * 16;
       ctx.beginPath();
       ctx.arc(cx, cy, pulseSize, 0, Math.PI * 2);
-      ctx.fillStyle = active ? 'rgba(129, 132, 246, 0.35)' : 'rgba(129, 132, 246, 0.1)';
+      ctx.fillStyle = active ? color(0.35) : color(0.1);
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-      ctx.fillStyle = active ? '#8184F6' : 'rgba(129, 132, 246, 0.3)';
+      ctx.fillStyle = active ? color(1) : color(0.3);
       ctx.fill();
 
-      animationFrameId = requestAnimationFrame(render);
+      if (active) animationFrameId = requestAnimationFrame(render);
     };
 
     render();

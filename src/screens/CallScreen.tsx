@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PersonaAvatar } from '../components/PersonaAvatar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
@@ -14,9 +13,10 @@ import {
   SpeakerIcon,
 } from '../components/ui/Icons';
 import { LiveWaveform } from '../components/ui/Waveform';
-import { VocalSonar } from '../components/VocalSonar';
+import { PingCharacterArt, type BuddyAction } from '../components/PingCharacterArt';
 import { popIn, riseIn, staggerParent, staticVariants } from '../design/motion';
 import {
+  LANGUAGES,
   SCENARIOS,
   languageByCode,
   personasForLang,
@@ -29,6 +29,7 @@ import {
   openingLine,
   respond,
   scenariosAvailable,
+  suggestionsFor,
   type Correction,
   type Turn,
 } from '../engine/conversation';
@@ -37,11 +38,26 @@ import { computeTower } from '../engine/tower';
 import { cn } from '../lib/cn';
 import { speak, speechRecognitionSupported, stopSpeaking, useMicAnalyser, useSpeechRecognition } from '../lib/speech';
 import { useStore } from '../store';
+import { announceSessionEnd } from '../lib/session';
 
 type Phase = 'setup' | 'live' | 'debrief';
 
+function estimatePersonaSpeechMs(text: string, rate: number): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length || 1;
+  const wordsPerMinute = 145 * Math.max(0.7, rate);
+  return Math.min(7200, Math.max(1300, (words / wordsPerMinute) * 60000 + 450));
+}
+
+/** Monotonic ids so two turns in the same millisecond never share a React key. */
+let turnSeq = 0;
+const nextTurnId = (prefix: string) => `${prefix}-${Date.now()}-${++turnSeq}`;
+
+/** Languages that currently have at least one scripted call, for the empty state. */
+const SCRIPTED_LANGS = LANGUAGES.filter((l) => scenariosAvailable(l.code, SCENARIOS).length > 0);
+
 export function CallScreen() {
   const targetLang = useStore((s) => s.profile.targetLang);
+  const learnerName = useStore((s) => s.profile.name);
   const answer = useStore((s) => s.answer);
   const skills = useStore((s) => s.skills);
   const passedTests = useStore((s) => s.passedTests);
@@ -66,14 +82,24 @@ export function CallScreen() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [beat, setBeat] = useState(0);
   const [personaSpeaking, setPersonaSpeaking] = useState(false);
+  const [personaThinking, setPersonaThinking] = useState(false);
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [micOn, setMicOn] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [finished, setFinished] = useState(false);
+  /** Misses on the current beat: drives rotating reprompts, auto-help and skip. */
+  const [misses, setMisses] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState('');
+  /** Short-lived reaction shown over the stage after each reply. */
+  const [reaction, setReaction] = useState<{ id: number; good: boolean } | null>(null);
+  const [stars, setStars] = useState(3);
 
   const { analyser } = useMicAnalyser(micOn && phase === 'live');
   const recognition = useSpeechRecognition(persona?.voiceLocale ?? lang.locale);
-  const transcriptEndRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const personaVisualTimer = useRef<number | undefined>(undefined);
   const supported = speechRecognitionSupported();
 
   // Reset persona/scenario when the learner switches language.
@@ -89,28 +115,63 @@ export function CallScreen() {
     return () => window.clearInterval(t);
   }, [phase]);
 
+  // Scroll only the transcript box. scrollIntoView moved the whole page on
+  // every turn, which on a phone yanked the mic button off screen.
   useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+    const el = transcriptRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
   }, [turns, reduced]);
 
-  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => {
+    if (!reaction) return;
+    const t = window.setTimeout(() => setReaction(null), 1400);
+    return () => window.clearTimeout(t);
+  }, [reaction]);
+
+  useEffect(
+    () => () => {
+      stopSpeaking();
+      window.clearTimeout(personaVisualTimer.current);
+    },
+    [],
+  );
+
+  const showPersonaSpeaking = useCallback((text: string, rate: number) => {
+    const started = performance.now();
+    const visualMs = estimatePersonaSpeechMs(text, rate);
+
+    setPersonaThinking(false);
+    setPersonaSpeaking(true);
+    window.clearTimeout(personaVisualTimer.current);
+    // Fallback for when the browser never fires onEnd (e.g. no voice installed
+    // for this language). It used to be at least 8s, which locked the mic
+    // button long after a short line had finished.
+    personaVisualTimer.current = window.setTimeout(() => setPersonaSpeaking(false), visualMs + 1500);
+
+    return () => {
+      const remaining = Math.max(280, visualMs - (performance.now() - started));
+      window.clearTimeout(personaVisualTimer.current);
+      personaVisualTimer.current = window.setTimeout(() => setPersonaSpeaking(false), remaining);
+    };
+  }, []);
 
   const personaSay = useCallback(
     (text: string, translation?: string) => {
       setTurns((prev) => [
         ...prev,
-        { id: `p-${Date.now()}`, speaker: 'persona', text, translation, at: Date.now() },
+        { id: nextTurnId('p'), speaker: 'persona', text, translation, at: Date.now() },
       ]);
-      setPersonaSpeaking(true);
       const base = persona?.pace === 'slow' ? 0.82 : persona?.pace === 'fast' ? 1.12 : 0.96;
+      const rate = base * (0.9 + fog.rate * 0.2);
+      const finishSpeaking = showPersonaSpeaking(text, rate);
       void speak(text, {
         locale: persona?.voiceLocale ?? lang.locale,
         // The Fog: the persona's pace is their own, then altitude speeds it up.
-        rate: base * (0.9 + fog.rate * 0.2),
-        onEnd: () => setPersonaSpeaking(false),
+        rate,
+        onEnd: finishSpeaking,
       });
     },
-    [persona, lang.locale, fog.rate],
+    [persona, lang.locale, fog.rate, showPersonaSpeaking],
   );
 
   const startCall = () => {
@@ -124,6 +185,13 @@ export function CallScreen() {
     setCorrections([]);
     setElapsed(0);
     setFinished(false);
+    setMisses(0);
+    setHelpOpen(false);
+    setTyped('');
+    setStars(3);
+    setPersonaThinking(false);
+    setPersonaSpeaking(false);
+    window.clearTimeout(personaVisualTimer.current);
 
     const opening = openingLine(script, persona);
     // Brief delay so the call UI is mounted before audio starts.
@@ -135,40 +203,84 @@ export function CallScreen() {
     stopSpeaking();
     setMicOn(false);
     setPersonaSpeaking(false);
+    setPersonaThinking(false);
+    window.clearTimeout(personaVisualTimer.current);
     setPhase('debrief');
   };
+
+  /** Sends one learner turn (spoken or typed) through the scripted engine. */
+  const sendReply = useCallback(
+    async (text: string, kind: 'speech' | 'typed') => {
+      if (!text || !persona || !scenario) return;
+      const script = getScript(scenario.id, targetLang);
+      if (!script) return;
+
+      setTurns((prev) => [...prev, { id: nextTurnId('l'), speaker: 'learner', text, at: Date.now() }]);
+      setPersonaThinking(true);
+      const res = await respond(script, persona, beat, text, misses);
+
+      // Spoken turns are speaking evidence (and the only XP source); typed
+      // turns still train the skill but earn no XP, same rule as everywhere.
+      if (res.skillId) {
+        answer(res.skillId, res.advanced, 6000 * (1 - res.match) + 2500, kind);
+      }
+      if (res.corrections.length) {
+        setCorrections((prev) => [...prev, ...res.corrections]);
+      }
+      setReaction({ id: Date.now(), good: res.advanced });
+      if (res.advanced) {
+        setMisses(0);
+        setHelpOpen(false);
+      } else {
+        setMisses((m) => m + 1);
+        setStars((st) => Math.max(1, st - (misses >= 1 ? 1 : 0)));
+        // After a miss, show the model replies automatically.
+        setHelpOpen(true);
+      }
+      setBeat(res.nextBeat);
+      if (res.finished) setFinished(true);
+
+      window.setTimeout(() => personaSay(res.reply, res.translation), reduced ? 100 : 500);
+    },
+    [persona, scenario, targetLang, beat, misses, answer, personaSay, reduced],
+  );
 
   /** Sends whatever the recognizer has captured as the learner's turn. */
   const submitUtterance = useCallback(async () => {
     const text = (recognition.transcript || recognition.interim).trim();
-    if (!text || !persona || !scenario) return;
-
-    const script = getScript(scenario.id, targetLang);
-    if (!script) return;
-
     recognition.stop();
     setMicOn(false);
     recognition.setTranscript('');
+    await sendReply(text, 'speech');
+  }, [recognition, sendReply]);
 
-    setTurns((prev) => [
-      ...prev,
-      { id: `l-${Date.now()}`, speaker: 'learner', text, at: Date.now() },
-    ]);
+  const submitTyped = () => {
+    const text = typed.trim();
+    if (!text || personaThinking) return;
+    setTyped('');
+    void sendReply(text, 'typed');
+  };
 
-    const res = await respond(script, persona, beat, text);
-
-    // A turn that moved the conversation forward counts as a speaking attempt.
-    if (res.skillId) {
-      answer(res.skillId, res.advanced, 6000 * (1 - res.match) + 2500, 'speech');
+  /** After repeated misses the learner can move on; the beat counts as a miss. */
+  const skipLine = () => {
+    if (!scenario || !persona) return;
+    const script = getScript(scenario.id, targetLang);
+    if (!script) return;
+    const current = script.beats[beat];
+    if (current) answer(current.skillId, false, 9000, 'typed');
+    const nextBeat = beat + 1;
+    const next = script.beats[nextBeat];
+    setMisses(0);
+    setHelpOpen(false);
+    setStars((st) => Math.max(1, st - 1));
+    setBeat(nextBeat);
+    if (next) {
+      personaSay(next.say[persona.id] ?? Object.values(next.say)[0], next.translation);
+    } else {
+      setFinished(true);
+      personaSay(script.closing[persona.id] ?? Object.values(script.closing)[0]);
     }
-    if (res.corrections.length) {
-      setCorrections((prev) => [...prev, ...res.corrections]);
-    }
-    setBeat(res.nextBeat);
-    if (res.finished) setFinished(true);
-
-    window.setTimeout(() => personaSay(res.reply, res.translation), reduced ? 100 : 500);
-  }, [recognition, persona, scenario, targetLang, beat, answer, personaSay, reduced]);
+  };
 
   const toggleMic = () => {
     if (micOn) {
@@ -185,7 +297,8 @@ export function CallScreen() {
         <div className="py-16 text-center">
           <p className="text-body font-medium">No conversation scenarios for {lang.name} yet</p>
           <p className="mx-auto mt-2 max-w-sm text-label text-fg-muted">
-            Scenario scripts exist for Spanish, French, and Japanese. Switch languages to try a call.
+            Scripted calls are available in {SCRIPTED_LANGS.map((l) => l.name).join(', ')}. Switch
+            language to try one.
           </p>
         </div>
       </Card>
@@ -195,11 +308,8 @@ export function CallScreen() {
   if (phase === 'setup') {
     return (
       <Setup
-        personas={personas}
         scenarios={scenarios}
-        persona={persona}
         scenario={scenario}
-        onPersona={setPersona}
         onScenario={setScenario}
         onStart={startCall}
         supported={supported}
@@ -212,9 +322,9 @@ export function CallScreen() {
       <Debrief
         turns={turns}
         corrections={corrections}
-        persona={persona}
         scenario={scenario}
         elapsed={elapsed}
+        stars={finished ? stars : 0}
         onAgain={startCall}
         onDone={() => setPhase('setup')}
       />
@@ -223,18 +333,39 @@ export function CallScreen() {
 
   const script = getScript(scenario.id, targetLang);
   const hint = script ? hintFor(script, beat) : undefined;
+  const suggestions = suggestionsFor(script, beat, learnerName);
   const live = (recognition.transcript || recognition.interim).trim();
+  const pingAction: BuddyAction = personaSpeaking
+    ? 'talk'
+    : personaThinking
+      ? 'thinking'
+      : micOn
+        ? 'listen'
+        : finished
+          ? 'celebrate'
+          : 'wave';
+  const callStatus = personaSpeaking ? 'Ping speaking' : personaThinking ? 'Ping thinking' : micOn ? 'Listening to you' : finished ? 'Complete' : 'Connected';
+  const lastTurn = turns[turns.length - 1];
+  const petBubble = micOn
+    ? live || 'I am listening...'
+    : personaThinking
+      ? 'Let me think through that.'
+      : lastTurn?.speaker === 'persona'
+        ? lastTurn.text
+        : 'Pick up when you are ready.';
+  const petCanRoam = !micOn && !personaSpeaking && !personaThinking && !finished;
 
   return (
     <div className="flex flex-col gap-4">
       <Card padded={false} className="overflow-hidden">
-        {/* Call stage */}
-        <div className="relative grid min-h-[340px] place-items-center bg-gradient-to-b from-elevated to-surface px-5 py-8">
-          <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2">
+        {/* Ping companion-call stage */}
+        <div className="relative overflow-hidden bg-bg px-4 py-4 sm:px-5">
+          <div className="absolute left-4 top-4 z-20 flex flex-wrap items-center gap-2">
             <Badge tone="danger">
               <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-danger" />
               Live
             </Badge>
+            <Badge>Ping companion call</Badge>
             <Badge>
               <span className="tnum">
                 {String(Math.floor(elapsed / 60)).padStart(2, '0')}:
@@ -246,20 +377,127 @@ export function CallScreen() {
           <button
             onClick={endCall}
             aria-label="End call"
-            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-pill bg-danger/15 text-danger transition-colors hover:bg-danger/25 cursor-pointer"
+            className="absolute right-4 top-4 z-20 grid h-11 w-11 place-items-center rounded-pill bg-danger/15 text-danger transition-colors hover:bg-danger/25 cursor-pointer"
           >
             <CloseIcon size={18} />
           </button>
 
-          <div className="flex flex-col items-center gap-4 w-full">
-            <PersonaAvatar persona={persona} speaking={personaSpeaking} />
-            <div className="text-center">
-              <p className="font-display text-lead font-semibold">{persona.name}</p>
-              <p className="text-micro text-fg-subtle">{persona.region}</p>
+          <div className="relative mt-12 min-h-[430px] overflow-hidden rounded-card border border-line bg-gradient-to-b from-elevated via-bg to-surface">
+            <div className="pointer-events-none absolute inset-0 opacity-75">
+              <span className="absolute left-[8%] top-20 h-10 w-16 bg-surface/65" />
+              <span className="absolute left-[18%] top-16 h-6 w-20 bg-surface/55" />
+              <span className="absolute right-[12%] top-24 h-8 w-24 bg-surface/60" />
+              <span className="absolute bottom-[86px] left-[7%] h-10 w-7 bg-line/35" />
+              <span className="absolute bottom-[122px] left-[5%] h-9 w-20 bg-mastery/25" />
+              <span className="absolute bottom-[86px] right-[9%] h-12 w-8 bg-line/35" />
+              <span className="absolute bottom-[132px] right-[6%] h-10 w-24 bg-mastery/25" />
             </div>
-            <div className="w-full max-w-[280px]">
-              <VocalSonar active={micOn} />
+
+            <div className="absolute left-4 top-4 z-20 max-w-[260px] rounded-card border border-line bg-bg/80 px-3.5 py-2.5 backdrop-blur-md">
+              <p className="font-display text-lead font-semibold text-fg">Ping</p>
+              <p className="text-micro text-fg-subtle">
+                {callStatus} · {lang.name}
+              </p>
             </div>
+
+            <div className="absolute right-4 top-4 z-20 hidden max-w-[260px] rounded-card border border-line bg-bg/80 px-3.5 py-2.5 backdrop-blur-md sm:block">
+              <p className="text-micro font-semibold uppercase tracking-[0.08em] text-primary">Scene</p>
+              <p className="mt-1 text-label font-medium text-fg">{scenario.label}</p>
+              <p className="mt-0.5 text-micro text-fg-muted">{hint && !finished ? hint : scenario.goal}</p>
+            </div>
+
+            <motion.div
+              style={{ x: '-50%' }}
+              className="absolute bottom-[18px] z-30 grid h-[272px] w-[min(86vw,430px)] place-items-end"
+              animate={
+                reduced
+                  ? { left: '50%' }
+                  : petCanRoam
+                    ? { left: ['38%', '64%', '46%', '70%', '35%'] }
+                    : { left: micOn ? '42%' : personaSpeaking ? '58%' : '50%' }
+              }
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : petCanRoam
+                    ? { duration: 12, repeat: Infinity, ease: 'easeInOut' }
+                    : { duration: 0.55, ease: 'easeInOut' }
+              }
+            >
+              <motion.div
+                className="mb-3 w-full max-w-[390px]"
+                key={petBubble}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: reduced ? 0 : 0.24, ease: 'easeOut' }}
+              >
+                <div className="rounded-2xl rounded-br-sm border border-line bg-bg/90 px-4 py-3 text-center shadow-e2 backdrop-blur-md">
+                  <p className={cn('text-label font-medium', micOn ? 'text-primary' : 'text-fg')}>
+                    {petBubble}
+                  </p>
+                  {showTranslation && !micOn && lastTurn?.translation && (
+                    <p className="mt-1 text-micro text-fg-muted">{lastTurn.translation}</p>
+                  )}
+                </div>
+              </motion.div>
+
+              <motion.div
+                className="relative grid h-[148px] w-[136px] place-items-center"
+                animate={reduced ? undefined : personaSpeaking ? { y: [0, -3, 0], scale: [1, 1.02, 1] } : { y: [0, -2, 0] }}
+                transition={reduced ? undefined : { duration: personaSpeaking ? 0.75 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
+              >
+                <span className="absolute bottom-2 h-4 w-24 rounded-[4px] bg-overlay/22" />
+                <AnimatePresence>
+                  {reaction && (
+                    <motion.span
+                      key={reaction.id}
+                      className={cn(
+                        'absolute -right-10 top-0 z-10 rounded-pill px-3 py-1 text-micro font-bold shadow-e2',
+                        reaction.good ? 'bg-mastery text-white' : 'bg-warn text-white',
+                      )}
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.3, rotate: -15, y: 10 }}
+                      animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, rotate: [-15, 8, 0], y: 0 }}
+                      exit={{ opacity: 0, y: -12 }}
+                      transition={{ type: 'spring', stiffness: 520, damping: 14 }}
+                    >
+                      {reaction.good ? 'Nice!' : 'Try again'}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+                <motion.div
+                  key={reaction?.id ?? 'still'}
+                  animate={
+                    reduced || !reaction
+                      ? undefined
+                      : reaction.good
+                        ? { y: [0, -26, 0, -10, 0], rotate: [0, -6, 6, 0] }
+                        : { x: [0, -8, 8, -5, 0] }
+                  }
+                  transition={{ duration: 0.7, ease: 'easeOut' }}
+                >
+                <PingCharacterArt
+                  action={reaction?.good ? 'celebrate' : pingAction}
+                  reduced={!!reduced}
+                  size={132}
+                  boosted
+                  facing={micOn ? 'left' : 'right'}
+                  speaking={personaSpeaking}
+                />
+                </motion.div>
+              </motion.div>
+            </motion.div>
+
+            <div className="absolute bottom-[72px] right-4 z-20 grid h-20 w-24 place-items-center rounded-card border border-line bg-bg/80 backdrop-blur-md">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-primary/12 text-primary">
+                <MicIcon size={18} />
+              </div>
+              <p className="text-micro text-fg-subtle">You</p>
+            </div>
+
+            <div className="absolute bottom-[84px] left-4 z-20 block max-w-[240px] rounded-card border border-line bg-bg/80 px-3 py-2 text-micro text-fg-muted backdrop-blur-md sm:hidden">
+              {hint && !finished ? hint : scenario.goal}
+            </div>
+
           </div>
         </div>
 
@@ -277,7 +515,7 @@ export function CallScreen() {
                 style={{ opacity: Math.max(0.25, fog.captions) }}
               >
                 {turns.length === 0 ? (
-                  <p className="text-label text-fg-subtle">Connecting…</p>
+                  <p className="text-label text-fg-subtle">Calling Ping…</p>
                 ) : (
                   <>
                     <p className="font-display text-lead">{turns[turns.length - 1].text}</p>
@@ -303,7 +541,7 @@ export function CallScreen() {
                 {live || 'Listening…'}
               </p>
             )}
-            {!micOn && hint && !finished && (
+            {!micOn && hint && !finished && !helpOpen && (
               <p className="text-label text-fg-subtle">{hint}</p>
             )}
             {finished && (
@@ -321,7 +559,7 @@ export function CallScreen() {
               disabled={!supported || personaSpeaking}
               icon={micOn ? <MicOffIcon size={19} /> : <MicIcon size={19} />}
             >
-              {micOn ? 'Send reply' : 'Hold to speak'}
+              {micOn ? 'Send reply' : 'Start speaking'}
             </Button>
             <Button
               size="lg"
@@ -329,11 +567,12 @@ export function CallScreen() {
               onClick={() => {
                 const last = [...turns].reverse().find((t) => t.speaker === 'persona');
                 if (last) {
-                  setPersonaSpeaking(true);
+                  const rate = 0.75;
+                  const finishSpeaking = showPersonaSpeaking(last.text, rate);
                   void speak(last.text, {
                     locale: persona.voiceLocale,
-                    rate: 0.75,
-                    onEnd: () => setPersonaSpeaking(false),
+                    rate,
+                    onEnd: finishSpeaking,
                   });
                 }
               }}
@@ -346,10 +585,99 @@ export function CallScreen() {
             </Button>
           </div>
 
+          {!finished && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHelpOpen((v) => !v)}
+                className="cursor-pointer rounded-pill px-3 py-1.5 text-micro font-semibold text-primary transition-colors hover:bg-primary/10"
+              >
+                {helpOpen ? 'Hide suggestions' : 'Need help? Show suggestions'}
+              </button>
+              {supported && (
+                <button
+                  type="button"
+                  onClick={() => setTyping((v) => !v)}
+                  className="cursor-pointer rounded-pill px-3 py-1.5 text-micro font-semibold text-fg-muted transition-colors hover:bg-elevated"
+                >
+                  {typing ? 'Use the mic' : 'Type instead'}
+                </button>
+              )}
+              {misses >= 2 && (
+                <button
+                  type="button"
+                  onClick={skipLine}
+                  className="cursor-pointer rounded-pill px-3 py-1.5 text-micro font-semibold text-warn transition-colors hover:bg-warn/10"
+                >
+                  Skip this line
+                </button>
+              )}
+            </div>
+          )}
+
+          <AnimatePresence initial={false}>
+            {helpOpen && !finished && suggestions.length > 0 && (
+              <motion.div
+                key={`help-${beat}`}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0, y: -6 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, height: 'auto', y: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <p className="mt-3 text-center text-micro text-fg-subtle">
+                  Tap to hear it, then say it in your own words
+                </p>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {suggestions.map((sug, i) => (
+                    <motion.button
+                      key={sug}
+                      type="button"
+                      initial={reduced ? false : { opacity: 0, scale: 0.8, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 22, delay: reduced ? 0 : i * 0.07 }}
+                      whileHover={reduced ? undefined : { y: -2 }}
+                      whileTap={reduced ? undefined : { scale: 0.95 }}
+                      onClick={() => {
+                        void speak(sug, { locale: persona.voiceLocale, rate: 0.85 });
+                        if (typing || !supported) setTyped(sug);
+                      }}
+                      className="flex cursor-pointer items-center gap-2 rounded-pill border border-primary/30 bg-primary/8 px-3.5 py-2 text-left text-label text-fg transition-colors hover:bg-primary/15"
+                    >
+                      <SpeakerIcon size={14} className="shrink-0 text-primary" />
+                      {sug}
+                    </motion.button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {(typing || !supported) && !finished && (
+            <form
+              className="mt-4 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitTyped();
+              }}
+            >
+              <input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder={`Reply in ${lang.name}…`}
+                aria-label={`Type your reply in ${lang.name}`}
+                lang={lang.locale}
+                className="min-w-0 flex-1 rounded-pill border border-line bg-bg px-4 py-2.5 text-body outline-none transition-colors focus:border-primary"
+              />
+              <Button type="submit" disabled={!typed.trim() || personaThinking}>
+                Send
+              </Button>
+            </form>
+          )}
+
           {!supported && (
             <p className="mt-3 rounded-card border border-warn/30 bg-warn/10 px-3.5 py-2.5 text-label text-warn">
-              Speech recognition is not available in this browser. Chrome or Edge supports it —
-              the call still plays audio, but it cannot hear you here.
+              Speech recognition is not available in this browser (Safari and Firefox lack it).
+              You can type your replies instead, or open SpeakUp in Chrome or Edge to speak.
             </p>
           )}
         </div>
@@ -369,11 +697,10 @@ export function CallScreen() {
             </div>
           }
         />
-        <div className="flex max-h-72 flex-col gap-2.5 overflow-y-auto">
+        <div ref={transcriptRef} className="flex max-h-72 flex-col gap-2.5 overflow-y-auto">
           {turns.map((turn) => (
-            <TurnRow key={turn.id} turn={turn} persona={persona} showTranslation={showTranslation} />
+            <TurnRow key={turn.id} turn={turn} showTranslation={showTranslation} />
           ))}
-          <div ref={transcriptEndRef} />
         </div>
       </Card>
     </div>
@@ -397,17 +724,15 @@ function Toggle({ label, on, onToggle }: { label: string; on: boolean; onToggle:
 
 function TurnRow({
   turn,
-  persona,
   showTranslation,
 }: {
   turn: Turn;
-  persona: Persona;
   showTranslation: boolean;
 }) {
   const isLearner = turn.speaker === 'learner';
   return (
     <div className={cn('flex flex-col gap-0.5', isLearner && 'items-end')}>
-      <span className="text-micro text-fg-subtle">{isLearner ? 'You' : persona.name}</span>
+      <span className="text-micro text-fg-subtle">{isLearner ? 'You' : 'Ping'}</span>
       <div
         className={cn(
           'max-w-[85%] rounded-card px-3.5 py-2.5',
@@ -424,20 +749,14 @@ function TurnRow({
 }
 
 function Setup({
-  personas,
   scenarios,
-  persona,
   scenario,
-  onPersona,
   onScenario,
   onStart,
   supported,
 }: {
-  personas: Persona[];
   scenarios: Scenario[];
-  persona: Persona;
   scenario: Scenario;
-  onPersona: (p: Persona) => void;
   onScenario: (s: Scenario) => void;
   onStart: () => void;
   supported: boolean;
@@ -452,38 +771,43 @@ function Setup({
       className="flex flex-col gap-5"
     >
       <motion.div variants={reduced ? staticVariants : riseIn}>
-        <h2 className="text-headline">Start a call</h2>
+        <h2 className="text-headline">Call Ping</h2>
         <p className="mt-1.5 max-w-xl text-body text-fg-muted">
-          Pick who you are talking to and what you are trying to get done. Every persona has a
-          different accent, pace, and temperament.
+          Practise a live conversation with your AI character. Ping stays on screen, listens to
+          your reply, keeps captions visible, and gives a short debrief after the call.
         </p>
       </motion.div>
 
       <motion.div variants={reduced ? staticVariants : riseIn}>
-        <Card>
-          <CardHeader title="Who are you calling?" subtitle="Accent and pace change with the person." />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {personas.map((p) => {
-              const active = p.id === persona.id;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => onPersona(p)}
-                  aria-pressed={active}
-                  className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-card p-3 text-left transition-colors duration-200',
-                    active ? 'border border-primary/45 bg-primary/10' : 'bg-elevated hairline hover:border-line-strong',
-                  )}
-                >
-                  <PersonaAvatar persona={p} speaking={false} size={56} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-body font-medium">{p.name}</p>
-                    <p className="truncate text-micro text-fg-subtle">{p.region}</p>
-                    <p className="mt-1.5 line-clamp-2 text-micro text-fg-muted">{p.personality}</p>
-                  </div>
-                </button>
-              );
-            })}
+        <Card padded={false} className="overflow-hidden">
+          <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="relative min-h-[280px] overflow-hidden bg-gradient-to-b from-elevated to-surface p-6">
+              <Badge tone="mastery">Pet-style companion call</Badge>
+              <h3 className="mt-4 text-title">Ping is ready to call</h3>
+              <p className="mt-1 max-w-md text-label text-fg-muted">
+                This works like your roaming companion: Ping stays on his little floor, moves
+                around while idle, reacts while you speak, and answers in a call bubble.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Badge>Live captions</Badge>
+                <Badge>Mic practice</Badge>
+                <Badge>Debrief</Badge>
+              </div>
+            </div>
+            <div className="relative min-h-[280px] overflow-hidden border-t border-line bg-bg lg:border-l lg:border-t-0">
+              <div className="absolute left-5 right-5 top-5 rounded-2xl rounded-br-sm border border-line bg-bg/85 px-3.5 py-2.5 text-label font-medium text-fg shadow-e1">
+                Pick a scene and I will call you.
+              </div>
+              <motion.div
+                style={{ x: '-50%' }}
+              className="absolute bottom-[18px] z-20 grid h-[142px] w-[132px] place-items-center"
+                animate={reduced ? { left: '50%' } : { left: ['44%', '62%', '38%', '50%'], y: [0, -2, 0] }}
+                transition={reduced ? undefined : { duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+              >
+                <span className="absolute bottom-2 h-4 w-24 rounded-[4px] bg-overlay/22" />
+                <PingCharacterArt action="wave" size={126} boosted reduced={!!reduced} />
+              </motion.div>
+            </div>
           </div>
         </Card>
       </motion.div>
@@ -516,12 +840,12 @@ function Setup({
       <motion.div variants={reduced ? staticVariants : riseIn} className="flex flex-col gap-3">
         {!supported && (
           <p className="rounded-card border border-warn/30 bg-warn/10 px-4 py-3 text-label text-warn">
-            This browser has no speech recognition. Calls work best in Chrome or Edge — elsewhere
-            you will hear the persona but cannot reply by voice.
+            This browser has no speech recognition. Calls work best in Chrome or Edge; elsewhere
+            Ping can show the scene, but cannot hear your voice.
           </p>
         )}
         <Button size="lg" onClick={onStart} icon={<CallIcon size={19} />}>
-          Call {persona.name}
+          Call Ping
         </Button>
       </motion.div>
     </motion.div>
@@ -531,22 +855,26 @@ function Setup({
 function Debrief({
   turns,
   corrections,
-  persona,
   scenario,
   elapsed,
+  stars,
   onAgain,
   onDone,
 }: {
   turns: Turn[];
   corrections: Correction[];
-  persona: Persona;
   scenario: Scenario;
   elapsed: number;
+  /** 1-3 for a completed call, 0 when the call was ended early. */
+  stars: number;
   onAgain: () => void;
   onDone: () => void;
 }) {
   const reduced = useReducedMotion();
   const learnerTurns = turns.filter((t) => t.speaker === 'learner');
+  useEffect(() => {
+    announceSessionEnd();
+  }, []);
 
   return (
     <motion.div
@@ -558,8 +886,40 @@ function Debrief({
       <Card>
         <CardHeader
           title="Call debrief"
-          subtitle={`${scenario.label} with ${persona.name}`}
+          subtitle={`${scenario.label} with Ping`}
         />
+        <div className="mb-5 flex flex-col items-center gap-2 text-center">
+          <div className="flex items-end gap-2" aria-label={stars ? `${stars} of 3 stars` : 'Call not completed'}>
+            {[1, 2, 3].map((n) => {
+              const on = n <= stars;
+              return (
+                <motion.svg
+                  key={n}
+                  viewBox="0 0 24 24"
+                  className={cn(n === 2 ? 'h-14 w-14' : 'h-10 w-10', on ? 'text-warn' : 'text-line-strong')}
+                  initial={reduced ? false : { scale: 0, rotate: -90 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 11, delay: reduced ? 0 : 0.25 + n * 0.18 }}
+                  aria-hidden
+                >
+                  <path
+                    d="M12 2.8l2.8 5.7 6.3.9-4.55 4.43 1.07 6.27L12 17.15 6.38 20.1l1.07-6.27L2.9 9.4l6.3-.9L12 2.8z"
+                    fill="currentColor"
+                  />
+                </motion.svg>
+              );
+            })}
+          </div>
+          <p className="text-label font-medium">
+            {stars === 3
+              ? 'Flawless call. You kept it flowing without help.'
+              : stars === 2
+                ? 'Great call. One or two stumbles, and you recovered.'
+                : stars === 1
+                  ? 'Call complete. Run it again to earn more stars.'
+                  : 'Call ended early. Finish the scene to earn stars.'}
+          </p>
+        </div>
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Duration" value={`${Math.floor(elapsed / 60)}m ${elapsed % 60}s`} />
           <Stat label="Your turns" value={`${learnerTurns.length}`} />
@@ -610,7 +970,7 @@ function Debrief({
         <CardHeader title="Full transcript" />
         <div className="flex flex-col gap-2.5">
           {turns.map((t) => (
-            <TurnRow key={t.id} turn={t} persona={persona} showTranslation />
+            <TurnRow key={t.id} turn={t} showTranslation />
           ))}
         </div>
       </Card>

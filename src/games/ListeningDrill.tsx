@@ -8,7 +8,8 @@ import { languageByCode, type VocabItem } from '../engine/content';
 import { cn } from '../lib/cn';
 import { speak, stopSpeaking } from '../lib/speech';
 import { useStore, useTaughtVocab } from '../store';
-import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { EmptyGame, GameFrame, ResultsPanel, type GameResult } from './shared';
+import { rotateByNonce, shuffle } from './utils';
 import { playClick } from '../lib/audio';
 
 const ROUNDS = 6;
@@ -35,7 +36,7 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
   const startedAt = useRef(Date.now());
 
   const items = useMemo(
-    () => shuffle(taught).slice(0, ROUNDS),
+    () => shuffle(rotateByNonce(taught, seed)).slice(0, ROUNDS),
     [taught, seed],
   );
   const current: VocabItem | undefined = items[round];
@@ -105,7 +106,7 @@ export function ListeningDrill({ onExit }: { onExit: () => void }) {
 
     // Replays count as hesitation — they inflate effective latency.
     const latency = Date.now() - startedAt.current + replays * 1200;
-    answer(current.skillId, isCorrect, latency, 'choice');
+    answer(current.skillId, isCorrect, latency, 'listening');
 
     window.setTimeout(
       () => {

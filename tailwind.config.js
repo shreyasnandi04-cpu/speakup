@@ -36,9 +36,9 @@ export default {
         label: ['0.8125rem', { lineHeight: '1.15rem' }],
         body: ['1rem', { lineHeight: '1.6' }],
         lead: ['1.125rem', { lineHeight: '1.6' }],
-        title: ['1.5rem', { lineHeight: '1.3', letterSpacing: '-0.01em' }],
-        headline: ['2rem', { lineHeight: '1.2', letterSpacing: '-0.02em' }],
-        display: ['2.75rem', { lineHeight: '1.08', letterSpacing: '-0.03em' }],
+        title: ['1.5rem', { lineHeight: '1.3', letterSpacing: '0' }],
+        headline: ['2rem', { lineHeight: '1.2', letterSpacing: '0' }],
+        display: ['2.75rem', { lineHeight: '1.08', letterSpacing: '0' }],
       },
       borderRadius: {
         card: '1rem',

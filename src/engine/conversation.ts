@@ -1,5 +1,6 @@
 import type { Persona, Scenario } from './content';
 import { similarity } from '../lib/speech';
+import { STAGE_SCRIPTS } from './scripts.stages';
 
 /**
  * Conversation engine for the AI call.
@@ -36,10 +37,16 @@ export type Beat = {
   cues: string[];
   /** Shown to the learner as a hint if they stall. */
   hint: string;
+  /**
+   * Model replies offered as tappable chips (heard via TTS, never auto-sent).
+   * `{name}` is replaced with the learner's name. Falls back to the quoted
+   * text in `hint` when absent.
+   */
+  suggestions?: string[];
   skillId: string;
 };
 
-type ScenarioScript = {
+export type ScenarioScript = {
   scenarioId: string;
   lang: string;
   beats: Beat[];
@@ -129,10 +136,10 @@ const SCRIPTS: ScenarioScript[] = [
     beats: [
       {
         say: {
-          'p.es.lucia': 'Hola, creo que somos vecinos. Me llamo Lucía. ¿Y tú?',
-          'p.es.valen': '¡Hola! Sos nuevo acá, ¿no? Soy Valentina.',
+          'p.es.lucia': 'Hola, creo que somos vecinos. Me llamo Ping. ¿Y tú?',
+          'p.es.valen': '¡Hola! Sos nuevo acá, ¿no? Soy Ping.',
         },
-        translation: "Hi, I think we're neighbours. I'm Lucía. And you?",
+        translation: "Hi, I think we're neighbours. I'm Ping. And you?",
         cues: ['me llamo', 'soy', 'mi nombre', 'encantado', 'mucho gusto'],
         hint: 'Try: "Me llamo… mucho gusto."',
         skillId: 'es.greet',
@@ -201,7 +208,386 @@ const SCRIPTS: ScenarioScript[] = [
     ],
     closing: { 'p.ja.haruto': 'ありがとうございました。またお越しください。', 'p.ja.aoi': 'おおきに！またね！' },
   },
+  /* ───────────── German ───────────── */
+  {
+    scenarioId: 'sc.cafe',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Hallo! Was darf’s sein?' },
+        translation: 'Hello! What can I get you?',
+        cues: ['hätte gern', 'hätte gerne', 'möchte', 'kaffee', 'cappuccino', 'tee', 'nehme'],
+        hint: 'Try: "Ich hätte gern einen Kaffee, bitte."',
+        suggestions: ['Ich hätte gern einen Kaffee, bitte.', 'Einen Cappuccino, bitte.'],
+        skillId: 'de.cases',
+      },
+      {
+        say: { 'p.de.jonas': 'Gern. Zum Hiertrinken oder zum Mitnehmen?' },
+        translation: 'Sure. For here or to take away?',
+        cues: ['mitnehmen', 'hier', 'hiertrinken', 'to go'],
+        hint: 'Try: "Zum Mitnehmen, bitte."',
+        suggestions: ['Zum Mitnehmen, bitte.', 'Für hier, bitte.'],
+        skillId: 'de.cases',
+      },
+      {
+        say: { 'p.de.jonas': 'Das macht drei Euro zwanzig. Zahlen Sie bar oder mit Karte?' },
+        translation: 'That comes to three euros twenty. Cash or card?',
+        cues: ['karte', 'bar', 'mit karte', 'in bar'],
+        hint: 'Try: "Mit Karte, bitte."',
+        suggestions: ['Mit Karte, bitte.', 'Bar, bitte. Stimmt so.'],
+        skillId: 'de.greet',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Danke schön! Einen schönen Tag noch!' },
+  },
+  {
+    scenarioId: 'sc.lost',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Hallo, kann ich Ihnen helfen? Sie sehen ein bisschen verloren aus.' },
+        translation: 'Hello, can I help you? You look a little lost.',
+        cues: ['wo ist', 'wo finde', 'ich suche', 'suche', 'bahnhof', 'wie komme'],
+        hint: 'Try: "Ja, bitte. Wo ist der Bahnhof?"',
+        suggestions: ['Ja, bitte. Wo ist der Bahnhof?', 'Ich suche den Bahnhof.'],
+        skillId: 'de.order',
+      },
+      {
+        say: { 'p.de.jonas': 'Der Bahnhof? Gehen Sie geradeaus und dann die zweite Straße links.' },
+        translation: 'The station? Go straight ahead and then take the second street on the left.',
+        cues: ['geradeaus', 'links', 'verstanden', 'danke', 'alles klar', 'noch einmal', 'langsamer', 'wiederholen'],
+        hint: 'Confirm it back: "Geradeaus und dann links, richtig?"',
+        suggestions: ['Geradeaus und dann links, richtig?', 'Können Sie das bitte wiederholen?'],
+        skillId: 'de.order',
+      },
+      {
+        say: { 'p.de.jonas': 'Genau. Es sind ungefähr fünf Minuten zu Fuß.' },
+        translation: "Exactly. It's about five minutes on foot.",
+        cues: ['danke', 'vielen dank', 'super', 'prima', 'toll'],
+        hint: 'Try: "Vielen Dank für Ihre Hilfe!"',
+        suggestions: ['Vielen Dank für Ihre Hilfe!'],
+        skillId: 'de.greet',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Gern geschehen. Gute Reise!' },
+  },
+  {
+    scenarioId: 'sc.smalltalk',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Hallo! Ich glaube, wir sind Nachbarn. Ich heiße Ping. Und du?' },
+        translation: "Hi! I think we're neighbours. I'm Ping. And you?",
+        cues: ['ich heiße', 'ich heisse', 'ich bin', 'mein name', 'freut mich'],
+        hint: 'Try: "Ich heiße … Freut mich!"',
+        suggestions: ['Hallo Ping, ich heiße {name}. Freut mich!'],
+        skillId: 'de.greet',
+      },
+      {
+        say: { 'p.de.jonas': 'Freut mich auch! Woher kommst du?' },
+        translation: 'Nice to meet you too! Where are you from?',
+        cues: ['ich komme aus', 'komme aus', 'ich bin aus', 'wohne in', 'aus indien'],
+        hint: 'Try: "Ich komme aus Indien."',
+        suggestions: ['Ich komme aus Indien.', 'Ich komme aus Indien, aber ich wohne jetzt hier.'],
+        skillId: 'de.greet',
+      },
+      {
+        say: { 'p.de.jonas': 'Cool! Und was machst du hier in Deutschland?' },
+        translation: 'Cool! And what are you doing here in Germany?',
+        cues: ['studiere', 'arbeite', 'student', 'studentin', 'ich lerne', 'master'],
+        hint: 'Try: "Ich studiere hier."',
+        suggestions: ['Ich studiere hier in München.', 'Ich arbeite hier und lerne Deutsch.'],
+        skillId: 'de.order',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Super! Dann sehen wir uns bestimmt mal. Tschüss!' },
+  },
+  {
+    scenarioId: 'sc.complaint',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Hallo, ist alles in Ordnung mit Ihrem Essen?' },
+        translation: 'Hello, is everything all right with your food?',
+        cues: ['nicht', 'leider', 'kalt', 'falsch', 'problem', 'entschuldigung'],
+        hint: 'Try: "Entschuldigung, die Suppe ist leider kalt."',
+        suggestions: ['Entschuldigung, die Suppe ist leider kalt.', 'Leider ist das nicht meine Bestellung.'],
+        skillId: 'de.cases',
+      },
+      {
+        say: { 'p.de.jonas': 'Oh, das tut mir leid! Soll ich Ihnen eine neue bringen?' },
+        translation: "Oh, I'm sorry! Shall I bring you a new one?",
+        cues: ['ja', 'gern', 'bitte', 'danke', 'das wäre nett'],
+        hint: 'Try: "Ja, bitte. Das wäre nett."',
+        suggestions: ['Ja, bitte. Das wäre nett.'],
+        skillId: 'de.greet',
+      },
+      {
+        say: { 'p.de.jonas': 'Kommt sofort. Möchten Sie noch etwas trinken? Das geht aufs Haus.' },
+        translation: "Coming right up. Would you like something to drink? It's on the house.",
+        cues: ['ja', 'nein', 'wasser', 'gern', 'danke', 'cola', 'saft'],
+        hint: 'Try: "Ja, gern. Ein Wasser, bitte."',
+        suggestions: ['Ja, gern. Ein Wasser, bitte.', 'Nein, danke. Das ist sehr nett.'],
+        skillId: 'de.cases',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Nochmals Entschuldigung. Guten Appetit!' },
+  },
+
+  /* ───────────── Spanish: complaint ───────────── */
+  {
+    scenarioId: 'sc.complaint',
+    lang: 'es',
+    beats: [
+      {
+        say: { 'p.es.lucia': 'Hola, ¿todo bien con la comida?', 'p.es.mateo': '¿Qué tal, todo bien con la comida?' },
+        translation: 'Hi, is everything okay with the food?',
+        cues: ['no', 'frío', 'fría', 'problema', 'perdón', 'disculpe', 'equivocado'],
+        hint: 'Try: "Disculpe, la sopa está fría."',
+        suggestions: ['Disculpe, la sopa está fría.', 'Perdón, esto no es lo que pedí.'],
+        skillId: 'es.food',
+      },
+      {
+        say: { 'p.es.lucia': '¡Ay, lo siento mucho! ¿Le traigo otra?', 'p.es.mateo': '¡Uy, perdón! ¿Le traigo otra?' },
+        translation: "Oh, I'm so sorry! Shall I bring you another?",
+        cues: ['sí', 'si', 'por favor', 'gracias', 'vale'],
+        hint: 'Try: "Sí, por favor. Gracias."',
+        suggestions: ['Sí, por favor. Gracias.'],
+        skillId: 'es.greet',
+      },
+    ],
+    closing: { 'p.es.lucia': '¡Ahora mismo! Disculpe las molestias.', 'p.es.mateo': '¡Ya mero sale! Disculpe.' },
+  },
+
+  /* ───────────── English ───────────── */
+  {
+    scenarioId: 'sc.cafe',
+    lang: 'en',
+    beats: [
+      {
+        say: { 'p.en.emma': 'Hi there! What can I get for you?' },
+        translation: 'Hi there! What can I get for you?',
+        cues: ['i would like', "i'd like", 'can i have', 'could i have', 'coffee', 'tea', 'latte'],
+        hint: 'Try: "I\'d like a latte, please."',
+        suggestions: ["I'd like a latte, please.", 'Could I have a coffee, please?'],
+        skillId: 'en.food',
+      },
+      {
+        say: { 'p.en.emma': 'Lovely. Is that for here or to take away?' },
+        translation: 'Lovely. Is that for here or to take away?',
+        cues: ['take away', 'takeaway', 'to go', 'for here', 'here'],
+        hint: 'Try: "To take away, please."',
+        suggestions: ['To take away, please.', 'For here, please.'],
+        skillId: 'en.food',
+      },
+      {
+        say: { 'p.en.emma': "That's three pounds forty. Card or cash?" },
+        translation: "That's three pounds forty. Card or cash?",
+        cues: ['card', 'cash', 'contactless'],
+        hint: 'Try: "Card, please."',
+        suggestions: ['Card, please.', "Cash. Keep the change."],
+        skillId: 'en.greet',
+      },
+    ],
+    closing: { 'p.en.emma': 'Brilliant, here you go. Have a lovely day!' },
+  },
+  {
+    scenarioId: 'sc.lost',
+    lang: 'en',
+    beats: [
+      {
+        say: { 'p.en.emma': 'Excuse me, you look a bit lost. Can I help?' },
+        translation: 'Excuse me, you look a bit lost. Can I help?',
+        cues: ['where is', "where's", 'looking for', 'how do i get', 'station', 'museum'],
+        hint: 'Try: "Yes, please. Where is the station?"',
+        suggestions: ['Yes, please. Where is the station?', "I'm looking for the museum."],
+        skillId: 'en.travel',
+      },
+      {
+        say: { 'p.en.emma': "Go straight on, then take the second left. It's next to the bank." },
+        translation: "Go straight on, then take the second left. It's next to the bank.",
+        cues: ['straight', 'left', 'got it', 'thank', 'sorry', 'repeat', 'slowly'],
+        hint: 'Confirm it back: "Straight on, then second left?"',
+        suggestions: ['Straight on, then the second left. Thank you!', 'Sorry, could you say that more slowly?'],
+        skillId: 'en.travel',
+      },
+    ],
+    closing: { 'p.en.emma': 'No problem at all. Enjoy your trip!' },
+  },
+  {
+    scenarioId: 'sc.smalltalk',
+    lang: 'en',
+    beats: [
+      {
+        say: { 'p.en.emma': "Hi! I think we're neighbours. I'm Ping. What's your name?" },
+        translation: "Hi! I think we're neighbours. I'm Ping. What's your name?",
+        cues: ["i'm", 'i am', 'my name', 'nice to meet'],
+        hint: 'Try: "I\'m … Nice to meet you!"',
+        suggestions: ["Hi Ping, I'm {name}. Nice to meet you!"],
+        skillId: 'en.greet',
+      },
+      {
+        say: { 'p.en.emma': 'Nice to meet you too! Where are you from?' },
+        translation: 'Nice to meet you too! Where are you from?',
+        cues: ["i'm from", 'i am from', 'i come from', 'from india', 'i live'],
+        hint: 'Try: "I\'m from India, but I live here now."',
+        suggestions: ["I'm from India, but I live here now."],
+        skillId: 'en.greet',
+      },
+    ],
+    closing: { 'p.en.emma': 'Oh, how lovely! See you around, then.' },
+  },
+  /* ───────────── Market Town (German + English) ───────────── */
+  {
+    scenarioId: 'sc.market',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Guten Morgen! Frisches Obst heute. Was hätten Sie gern?' },
+        translation: 'Good morning! Fresh fruit today. What would you like?',
+        cues: ['äpfel', 'apfel', 'bananen', 'erdbeeren', 'kilo', 'hätte gern', 'möchte'],
+        hint: 'Try: "Ich hätte gern ein Kilo Äpfel."',
+        suggestions: ['Ich hätte gern ein Kilo Äpfel, bitte.', 'Ich möchte drei Bananen.'],
+        skillId: 'de.cases',
+      },
+      {
+        say: { 'p.de.jonas': 'Sehr gern. Sonst noch etwas?' },
+        translation: 'With pleasure. Anything else?',
+        cues: ['was kostet', 'wie viel', 'kostet', 'nein', 'das ist alles', 'danke'],
+        hint: 'Try: "Nein, danke. Was kostet das?"',
+        suggestions: ['Nein, danke. Was kostet das?', 'Das ist alles. Wie viel kostet das?'],
+        skillId: 'de.order',
+      },
+      {
+        say: { 'p.de.jonas': 'Das macht vier Euro fünfzig.' },
+        translation: 'That comes to four euros fifty.',
+        cues: ['hier', 'bitte', 'karte', 'bar', 'stimmt so', 'danke'],
+        hint: 'Try: "Hier, bitte. Stimmt so."',
+        suggestions: ['Hier, bitte. Stimmt so.', 'Kann ich mit Karte zahlen?'],
+        skillId: 'de.greet',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Danke! Schönen Tag noch und bis bald!' },
+  },
+  {
+    scenarioId: 'sc.hotel',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Guten Abend, willkommen im Hotel Sonne. Haben Sie reserviert?' },
+        translation: 'Good evening, welcome to Hotel Sonne. Do you have a reservation?',
+        cues: ['reserviert', 'reservierung', 'ja', 'mein name', 'ich heiße', 'auf den namen'],
+        hint: 'Try: "Ja, ich habe auf den Namen … reserviert."',
+        suggestions: ['Ja, ich habe auf den Namen {name} reserviert.'],
+        skillId: 'de.greet',
+      },
+      {
+        say: { 'p.de.jonas': 'Ah, ja. Zimmer zwölf, für zwei Nächte. Haben Sie noch Fragen?' },
+        translation: 'Ah, yes. Room twelve, for two nights. Any other questions?',
+        cues: ['frühstück', 'wann', 'wlan', 'wifi', 'passwort', 'aufzug'],
+        hint: 'Try: "Wann gibt es Frühstück?"',
+        suggestions: ['Wann gibt es Frühstück?', 'Wie ist das WLAN-Passwort?'],
+        skillId: 'de.order',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Frühstück gibt es von sieben bis zehn Uhr. Gute Nacht!' },
+  },
+  {
+    scenarioId: 'sc.pharmacy',
+    lang: 'de',
+    beats: [
+      {
+        say: { 'p.de.jonas': 'Hallo, wie kann ich Ihnen helfen?' },
+        translation: 'Hello, how can I help you?',
+        cues: ['kopfschmerzen', 'halsschmerzen', 'erkältet', 'brauche', 'tabletten', 'etwas gegen'],
+        hint: 'Try: "Ich brauche etwas gegen Kopfschmerzen."',
+        suggestions: ['Ich brauche etwas gegen Kopfschmerzen.', 'Ich habe Halsschmerzen.'],
+        skillId: 'de.greet',
+      },
+      {
+        say: { 'p.de.jonas': 'Nehmen Sie eine Tablette, dreimal am Tag, nach dem Essen.' },
+        translation: 'Take one tablet three times a day, after meals.',
+        cues: ['dreimal', 'nach dem essen', 'verstanden', 'danke', 'alles klar', 'wie oft'],
+        hint: 'Confirm it back: "Dreimal am Tag nach dem Essen, danke."',
+        suggestions: ['Dreimal am Tag nach dem Essen. Danke!', 'Wie oft, bitte?'],
+        skillId: 'de.order',
+      },
+    ],
+    closing: { 'p.de.jonas': 'Gute Besserung!' },
+  },
+  {
+    scenarioId: 'sc.market',
+    lang: 'en',
+    beats: [
+      {
+        say: { 'p.en.emma': 'Morning! Lovely fresh fruit today. What can I get you?' },
+        translation: 'Morning! Lovely fresh fruit today. What can I get you?',
+        cues: ['apples', 'bananas', 'strawberries', 'a kilo', "i'd like", 'i would like'],
+        hint: 'Try: "I\'d like a kilo of apples, please."',
+        suggestions: ["I'd like a kilo of apples, please.", 'Three bananas, please.'],
+        skillId: 'en.food',
+      },
+      {
+        say: { 'p.en.emma': 'There you go. Anything else?' },
+        translation: 'There you go. Anything else?',
+        cues: ['how much', 'that is all', "that's all", 'no', 'thanks'],
+        hint: 'Try: "No, thanks. How much is that?"',
+        suggestions: ['No, thanks. How much is that?'],
+        skillId: 'en.food',
+      },
+    ],
+    closing: { 'p.en.emma': "That's four pounds fifty. Cheers, see you soon!" },
+  },
+  {
+    scenarioId: 'sc.hotel',
+    lang: 'en',
+    beats: [
+      {
+        say: { 'p.en.emma': 'Good evening, welcome to the Sun Hotel. Do you have a booking?' },
+        translation: 'Good evening, welcome to the Sun Hotel. Do you have a booking?',
+        cues: ['booking', 'booked', 'reservation', 'under the name', 'yes', 'my name'],
+        hint: 'Try: "Yes, it\'s under the name …"',
+        suggestions: ["Yes, it's under the name {name}."],
+        skillId: 'en.travel',
+      },
+      {
+        say: { 'p.en.emma': 'Room twelve, two nights. Any questions?' },
+        translation: 'Room twelve, two nights. Any questions?',
+        cues: ['breakfast', 'wifi', 'password', 'what time', 'when'],
+        hint: 'Try: "What time is breakfast?"',
+        suggestions: ['What time is breakfast?', "What's the wifi password?"],
+        skillId: 'en.travel',
+      },
+    ],
+    closing: { 'p.en.emma': 'Breakfast is from seven till ten. Sleep well!' },
+  },
+  {
+    scenarioId: 'sc.pharmacy',
+    lang: 'en',
+    beats: [
+      {
+        say: { 'p.en.emma': 'Hello, how can I help?' },
+        translation: 'Hello, how can I help?',
+        cues: ['headache', 'sore throat', 'cold', 'i need', 'something for'],
+        hint: 'Try: "I need something for a headache."',
+        suggestions: ['I need something for a headache.', 'I have a sore throat.'],
+        skillId: 'en.greet',
+      },
+      {
+        say: { 'p.en.emma': 'Take one tablet three times a day, after food.' },
+        translation: 'Take one tablet three times a day, after food.',
+        cues: ['three times', 'after food', 'got it', 'thank', 'how often'],
+        hint: 'Confirm: "Three times a day after food. Thanks!"',
+        suggestions: ['Three times a day after food. Thanks!', 'Sorry, how often?'],
+        skillId: 'en.greet',
+      },
+    ],
+    closing: { 'p.en.emma': 'Get well soon!' },
+  },
 ];
+
+/** Core A1/A2 scenes plus the per-stage village scenes (A2 Spanish, B1 to C2). */
+const ALL_SCRIPTS: ScenarioScript[] = [...SCRIPTS, ...STAGE_SCRIPTS];
 
 export type RespondResult = {
   reply: string;
@@ -219,11 +605,13 @@ export type RespondResult = {
 };
 
 export function getScript(scenarioId: string, lang: string): ScenarioScript | undefined {
-  return SCRIPTS.find((s) => s.scenarioId === scenarioId && s.lang === lang);
+  return ALL_SCRIPTS.find((s) => s.scenarioId === scenarioId && s.lang === lang);
 }
 
-export function scenariosAvailable(_lang: string, all: Scenario[]): Scenario[] {
-  return all;
+export function scenariosAvailable(lang: string, all: Scenario[]): Scenario[] {
+  return all.filter((scenario) =>
+    ALL_SCRIPTS.some((script) => script.lang === lang && script.scenarioId === scenario.id),
+  );
 }
 
 export function openingLine(script: ScenarioScript | undefined, persona: Persona): { text: string; translation: string } {
@@ -302,6 +690,27 @@ const ERROR_RULES: Array<{
     skillId: 'en.greet',
   },
   {
+    lang: 'de',
+    pattern: /\bich habe \d+ jahre\b/i,
+    shouldBe: 'ich bin … Jahre alt',
+    note: 'Age uses sein in German: "Ich bin 25 Jahre alt", not "ich habe".',
+    skillId: 'de.greet',
+  },
+  {
+    lang: 'de',
+    pattern: /\bich bin (kalt|heiß|heiss|warm)\b/i,
+    shouldBe: 'mir ist kalt / mir ist warm',
+    note: '"Ich bin kalt" describes your personality. For feeling cold, say "Mir ist kalt."',
+    skillId: 'de.cases',
+  },
+  {
+    lang: 'de',
+    pattern: /\b(gern|gerne|möchte|nehme)\s+ein kaffee\b/i,
+    shouldBe: 'einen Kaffee',
+    note: 'Kaffee is masculine, and as the object of the sentence it becomes "einen Kaffee".',
+    skillId: 'de.cases',
+  },
+  {
     lang: 'it',
     pattern: /\bho (\d+|molto) stanco\b/i,
     shouldBe: 'sono stanco',
@@ -323,13 +732,34 @@ function pick(map: Record<string, string>, personaId: string): string {
   return map[personaId] ?? Object.values(map)[0];
 }
 
+const SPACED = /[a-zà-öø-ÿäöüßœ]/i;
+
+/** Matches a cue in the utterance. */
 function cueMatch(utterance: string, cues: string[]): number {
-  const u = utterance.toLowerCase();
+  const u = utterance.toLowerCase().replace(/[.,!?¿¡;:"“”]/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = u.split(' ');
   let best = 0;
-  for (const cue of cues) {
-    if (u.includes(cue.toLowerCase())) return 1;
-    // Catch near-misses so a small mispronunciation still advances the call.
-    best = Math.max(best, similarity(cue, u));
+  for (const raw of cues) {
+    const cue = raw.toLowerCase();
+    // Short cues in spaced scripts must match a whole word, or "no" would
+    // match inside "bueno" and "si" inside "visita".
+    if (SPACED.test(cue) && cue.length <= 3) {
+      if (words.includes(cue)) return 1;
+      continue;
+    }
+    if (u.includes(cue)) return 1;
+    // Near-misses: compare the cue against same-length word windows of the
+    // utterance, so a slightly misheard phrase inside a long sentence still
+    // advances. (Comparing against the whole sentence never could.)
+    // Only longer cues get fuzzy credit, and only for a close hearing (one or
+    // two letters off): short words were too easy to "match" by accident, so
+    // random sentences could advance the scene.
+    if (cue.length < 5) continue;
+    const n = Math.max(1, cue.split(' ').length);
+    for (let i = 0; i + n <= words.length; i++) {
+      const sim = similarity(cue, words.slice(i, i + n).join(' '));
+      if (sim >= 0.75) best = Math.max(best, sim);
+    }
   }
   return best;
 }
@@ -343,10 +773,12 @@ export async function respond(
   persona: Persona,
   beatIndex: number,
   utterance: string,
+  /** How many times the learner has already missed this beat (rotates the reprompt). */
+  attempt = 0,
 ): Promise<RespondResult> {
   if (!script) {
     return {
-      reply: 'I see. Let us continue learning.',
+      reply: 'Thanks! That is all for this call.',
       advanced: true,
       nextBeat: beatIndex + 1,
       corrections: [],
@@ -376,7 +808,7 @@ export async function respond(
 
   if (!advanced) {
     return {
-      reply: reprompt(persona),
+      reply: reprompt(persona, attempt),
       translation: undefined,
       advanced: false,
       nextBeat: beatIndex,
@@ -415,7 +847,7 @@ export async function respond(
 }
 
 /** Persona-flavored "I didn't catch that" so a stall still feels like a person. */
-function reprompt(persona: Persona): string {
+function reprompt(persona: Persona, attempt = 0): string {
   const byLang: Record<string, string[]> = {
     es: ['Perdona, ¿cómo? Otra vez, más despacio.', '¿Mmm? No te he entendido bien.'],
     fr: ['Pardon ? Vous pouvez répéter ?', 'Hmm, je n’ai pas bien compris.'],
@@ -433,9 +865,26 @@ function reprompt(persona: Persona): string {
     nl: ['Pardon, kunt u dat herhalen?', 'Hmm, ik heb het niet goed begrepen.'],
   };
   const options = byLang[persona.lang] ?? byLang.en;
-  return persona.pace === 'slow' ? options[0] : options[options.length - 1] ?? options[0];
+  // Rotate so a second miss doesn't get the identical line back.
+  const start = persona.pace === 'slow' ? 0 : options.length - 1;
+  return options[(start + attempt) % options.length];
 }
 
 export function hintFor(script: ScenarioScript | undefined, beatIndex: number): string | undefined {
   return script?.beats[beatIndex]?.hint;
+}
+
+/** Model replies for the current beat, with {name} filled in. */
+export function suggestionsFor(
+  script: ScenarioScript | undefined,
+  beatIndex: number,
+  learnerName = '',
+): string[] {
+  const beat = script?.beats[beatIndex];
+  if (!beat) return [];
+  const raw = beat.suggestions?.length
+    ? beat.suggestions
+    : [...beat.hint.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const name = learnerName.trim() || 'Alex';
+  return raw.map((r) => r.replace(/\{name\}/g, name));
 }

@@ -1,37 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PhonemeScore } from '../components/ui/Waveform';
 
-/* ────────────────────────────  Text to speech  ──────────────────────────── */
-
-let voicesCache: SpeechSynthesisVoice[] = [];
-
-function loadVoices(): Promise<SpeechSynthesisVoice[]> {
-  return new Promise((resolve) => {
-    const existing = speechSynthesis.getVoices();
-    if (existing.length) {
-      voicesCache = existing;
-      resolve(existing);
-      return;
-    }
-    // Chrome populates voices asynchronously on first call.
-    const handler = () => {
-      voicesCache = speechSynthesis.getVoices();
-      speechSynthesis.removeEventListener('voiceschanged', handler);
-      resolve(voicesCache);
-    };
-    speechSynthesis.addEventListener('voiceschanged', handler);
-  });
-}
-
-/** Best available voice for a locale, falling back to the base language. */
-async function pickVoice(locale: string): Promise<SpeechSynthesisVoice | undefined> {
-  const voices = voicesCache.length ? voicesCache : await loadVoices();
-  const base = locale.split('-')[0];
-  return (
-    voices.find((v) => v.lang.replace('_', '-') === locale) ??
-    voices.find((v) => v.lang.replace('_', '-').startsWith(base))
-  );
-}
+/* Text-to-speech output is disabled; microphone recognition remains available. */
 
 export type SpeakOptions = {
   locale?: string;
@@ -42,32 +12,14 @@ export type SpeakOptions = {
 };
 
 export async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
-  if (!('speechSynthesis' in window)) {
-    opts.onEnd?.();
-    return;
-  }
-  const { locale = 'es-ES', rate = 1, pitch = 1 } = opts;
-
-  speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = locale;
-  utter.rate = rate;
-  utter.pitch = pitch;
-
-  const voice = await pickVoice(locale);
-  if (voice) utter.voice = voice;
-
-  if (opts.onBoundary) {
-    utter.onboundary = (e) => opts.onBoundary?.(e.charIndex);
-  }
-  utter.onend = () => opts.onEnd?.();
-  utter.onerror = () => opts.onEnd?.();
-
-  speechSynthesis.speak(utter);
+  // SpeakUp is silent by design. Resolve callbacks so listening drills and
+  // other timed states do not get stuck waiting for a voice that is disabled.
+  void text;
+  opts.onEnd?.();
 }
 
 export function stopSpeaking(): void {
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  // No speech synthesis is active in silent mode.
 }
 
 /* ─────────────────────────  Speech recognition  ─────────────────────────── */

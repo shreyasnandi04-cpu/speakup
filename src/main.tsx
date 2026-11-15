@@ -4,25 +4,14 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 
-// Apply the persisted theme before first paint so there is no flash of the
-// wrong surface color.
+// Apply the persisted theme before first paint. Light is the product default;
+// an explicit saved dark preference still wins.
 try {
-  // Migrate speakup.v2 to speakup.v2
-  if (!localStorage.getItem('speakup.v2') && localStorage.getItem('speakup.v2')) {
-    localStorage.setItem('speakup.v2', localStorage.getItem('speakup.v2')!);
-  }
-
-  const saved = JSON.parse(
-    localStorage.getItem('speakup.v2') ?? 
-    localStorage.getItem('speakup.v2') ?? 
-    localStorage.getItem('speakup.v1') ?? 
-    '{}'
-  );
-  if (saved?.state?.theme === 'light') {
-    document.documentElement.setAttribute('data-theme', 'light');
-  }
+  const saved = JSON.parse(localStorage.getItem('speakup.v2') ?? localStorage.getItem('speakup.v1') ?? '{}');
+  const savedDark = saved?.state?.theme === 'dark' && saved?.state?.themePreferenceSaved === true;
+  document.documentElement.setAttribute('data-theme', savedDark ? 'dark' : 'light');
 } catch {
-  /* first run — dark default applies */
+  document.documentElement.setAttribute('data-theme', 'light');
 }
 
 createRoot(document.getElementById('root')!).render(

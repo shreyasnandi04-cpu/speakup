@@ -1,23 +1,24 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { duration, ease } from './design/motion';
-import { BuildScreen } from './screens/BuildScreen';
-import { ProfileScreen } from './screens/ProfileScreen';
-import { CallScreen } from './screens/CallScreen';
-import { GamesHub } from './screens/GamesHub';
-import { Onboarding } from './screens/Onboarding';
-import { PronunciationLab } from './screens/PronunciationLab';
+const BuildScreen = lazy(() => import('./screens/BuildScreen').then((m) => ({ default: m.BuildScreen })));
+const ProfileScreen = lazy(() => import('./screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
+const CallScreen = lazy(() => import('./screens/CallScreen').then((m) => ({ default: m.CallScreen })));
+const VillageScreen = lazy(() => import('./screens/VillageScreen').then((m) => ({ default: m.VillageScreen })));
+const GamesHub = lazy(() => import('./screens/GamesHub').then((m) => ({ default: m.GamesHub })));
+const LoginScreen = lazy(() => import('./screens/LoginScreen').then((m) => ({ default: m.LoginScreen })));
+const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })));
+const PronunciationLab = lazy(() => import('./screens/PronunciationLab').then((m) => ({ default: m.PronunciationLab })));
 import { PathScreen } from './screens/PathScreen';
-import { LessonScreen } from './screens/LessonScreen';
-import { TestScreen } from './screens/TestScreen';
-import { TestsScreen } from './screens/TestsScreen';
-import { BandExamScreen } from './screens/BandExamScreen';
+const LessonScreen = lazy(() => import('./screens/LessonScreen').then((m) => ({ default: m.LessonScreen })));
+const TestsScreen = lazy(() => import('./screens/TestsScreen').then((m) => ({ default: m.TestsScreen })));
+const BandExamScreen = lazy(() => import('./screens/BandExamScreen').then((m) => ({ default: m.BandExamScreen })));
 import { useStore } from './store';
 
 // Import Public Marketing Screens
-import { LanguagesCatalog } from './screens/marketing/LanguagesCatalog';
+const LanguagesCatalog = lazy(() => import('./screens/marketing/LanguagesCatalog').then((m) => ({ default: m.LanguagesCatalog })));
 
 /** Nav depth per route — drives whether a transition slides forward or back. */
 const DEPTH: Record<string, number> = {
@@ -25,12 +26,12 @@ const DEPTH: Record<string, number> = {
   '/app/tests': 1,
   '/app/exam': 2,
   '/app/play': 1,
+  '/app/village': 1,
   '/app/call': 1,
   '/app/lab': 2,
   '/app/build': 1,
   '/app/profile': 1,
   '/app/lesson': 2,
-  '/app/test': 2,
 };
 
 function depthOf(pathname: string): number {
@@ -60,12 +61,16 @@ export default function App() {
   }, [location.pathname, reduced]);
 
   return (
+    // Screens are code-split: the first load ships the shell and the path, and
+    // each other screen downloads the first time it is opened.
+    <Suspense fallback={<RouteFallback />}>
     <Routes>
       {/* Public Marketing Routes */}
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="/languages" element={<LanguagesCatalog />} />
 
       {/* Onboarding Flow */}
+      <Route path="/login" element={<LoginScreen />} />
       <Route
         path="/onboarding"
         element={onboarded ? <Navigate to="/app" replace /> : <Onboarding />}
@@ -98,20 +103,25 @@ export default function App() {
                         : { duration: duration.base, ease: ease.out }
                     }
                   >
-                    <Routes>
+                    {/* Pin each page to its own location so a page that is fading out keeps
+                        showing itself, not the next page (which would stall the exit). */}
+                    <Suspense fallback={<RouteFallback />}>
+                    <Routes location={location}>
                       <Route path="/" element={<PathScreen />} />
                       <Route path="/lesson/:level" element={<LessonScreen />} />
                       <Route path="/tests" element={<TestsScreen />} />
                       <Route path="/exam/:band" element={<BandExamScreen />} />
-                      <Route path="/test/:level" element={<TestScreen />} />
                       <Route path="/play" element={<GamesHub />} />
                       <Route path="/play/:gameId" element={<GamesHub />} />
+                      <Route path="/play/lab" element={<Navigate to="/app/lab" replace />} />
                       <Route path="/call" element={<CallScreen />} />
+                      <Route path="/village" element={<VillageScreen />} />
                       <Route path="/lab" element={<PronunciationLab />} />
                       <Route path="/build" element={<BuildScreen />} />
                       <Route path="/profile" element={<ProfileScreen />} />
                       <Route path="*" element={<Navigate to="/app" replace />} />
                     </Routes>
+                    </Suspense>
                   </motion.div>
                 </AnimatePresence>
               </main>
@@ -123,5 +133,14 @@ export default function App() {
       {/* Fallback to marketing home */}
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
+    </Suspense>
+  );
+}
+
+function RouteFallback() {
+  return (
+    <div className="grid min-h-[40vh] place-items-center" role="status" aria-label="Loading">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+    </div>
   );
 }

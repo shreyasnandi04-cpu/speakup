@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { LANGUAGES } from '../engine/content';
 import { clearClips } from '../lib/portfolio';
+import { setSoundEnabled, soundEnabled } from '../lib/audio';
 import { useStore } from '../store';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
@@ -24,12 +25,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const setProfile = useStore((s) => s.setProfile);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
-  const soundEnabled = useStore((s) => s.soundEnabled);
-  const setSoundEnabled = useStore((s) => s.setSoundEnabled);
   const resetProgress = useStore((s) => s.reset);
 
   const [tempName, setTempName] = useState(profile.name);
   const [tempGoal, setTempGoal] = useState(profile.dailyGoalMin);
+  const [sfx, setSfx] = useState(soundEnabled());
   const [tempNativeLang, setTempNativeLang] = useState(profile.nativeLang);
   const [copied, setCopied] = useState(false);
   const [voiceDeleted, setVoiceDeleted] = useState(false);
@@ -212,12 +212,15 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 label="Dark mode"
                 hint="Switch between day and night themes"
               />
-              <div className="mt-3 border-t border-line pt-3">
+              <div className="mt-4">
                 <Toggle
-                  checked={soundEnabled}
-                  onChange={setSoundEnabled}
+                  checked={sfx}
+                  onChange={(v) => {
+                    setSoundEnabled(v);
+                    setSfx(v);
+                  }}
                   label="Sound effects"
-                  hint="Chimes for correct answers, level-ups, and clicks"
+                  hint="Dings, combos and celebration sounds"
                 />
               </div>
             </Section>
@@ -317,7 +320,9 @@ function Toggle({
       <button
         type="button"
         onClick={() => onChange(!checked)}
-        aria-pressed={checked}
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
         className={`w-12 h-6 shrink-0 rounded-pill transition-colors relative cursor-pointer ${
           checked ? 'bg-primary' : 'bg-line-strong'
         }`}

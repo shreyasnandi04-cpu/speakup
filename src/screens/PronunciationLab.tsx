@@ -18,6 +18,7 @@ import {
   useSpeechRecognition,
 } from '../lib/speech';
 import { useStore } from '../store';
+import { CastHost } from '../components/cast/Cast';
 
 export function PronunciationLab() {
   const reduced = useReducedMotion();
@@ -93,8 +94,25 @@ export function PronunciationLab() {
         <h2 className="text-headline">Pronunciation lab</h2>
         <p className="mt-1.5 max-w-xl text-body text-fg-muted">
           Say the word out loud. You get a score per sound, not one number for the whole
-          utterance — plus what to do with your tongue.
+          utterance, plus what to do with your tongue.
         </p>
+        <CastHost
+          id="nova"
+          className="mt-4"
+          size={68}
+          mood={recording ? 'think' : !scores ? 'talk' : overall >= 0.62 ? 'cheer' : 'sad'}
+          line={
+            recording
+              ? 'Listening… beep boop. Every sound counts.'
+              : !scores
+                ? `Press the mic and say "${current.term}". I will score it sound by sound.`
+                : overall >= 0.8
+                  ? 'Crystal clear! My sensors are very happy.'
+                  : overall >= 0.62
+                    ? 'Good! One sound to polish and it is perfect.'
+                    : 'Hmm, a few sounds slipped. Check the red one below and try again.'
+          }
+        />
       </motion.div>
 
       <motion.div variants={reduced ? staticVariants : riseIn}>

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { riseIn, staggerParent, staticVariants } from '../design/motion';
 import { LANGUAGES } from '../engine/content';
 import { computeTower, rankFor, type Tower } from '../engine/tower';
@@ -8,38 +8,9 @@ import { cn } from '../lib/cn';
 import { SparkIcon } from './ui/Icons';
 
 /**
- * Language collection — the roster view.
- *
- * Modelled on a collection screen from a live-service game: every language is a
- * card with its own colour, a level badge, and a progress track, split into
- * started and not-yet-started. The point is that you can see the whole set at
- * once and read your position in it, rather than only the one you are on.
+ * Language collection — the roster view. Every card uses the same semantic
+ * walnut/parchment tokens as the rest of the app, so the theme stays coherent.
  */
-
-/** Per-language accent hue so cards are distinguishable at a glance. */
-const HUES: Record<string, number> = {
-  es: 28,
-  fr: 220,
-  ja: 350,
-  de: 45,
-  en: 200,
-  zh: 8,
-  it: 130,
-  ko: 285,
-  pt: 95,
-  ru: 240,
-  ar: 165,
-  hi: 15,
-  tr: 320,
-};
-
-/** Deterministic fallback so a new language never renders grey. */
-function hueFor(code: string): number {
-  if (HUES[code] !== undefined) return HUES[code];
-  let h = 0;
-  for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) % 360;
-  return h;
-}
 
 export function LanguageCollection({
   skills,
@@ -53,6 +24,7 @@ export function LanguageCollection({
   onSelect: (lang: string) => void;
 }) {
   const reduced = useReducedMotion();
+  const [showAll, setShowAll] = useState(false);
 
   const { started, locked } = useMemo(() => {
     const all = LANGUAGES.map((l) => ({ lang: l, tower: computeTower(l.code, skills, passedTests) }));
@@ -77,7 +49,7 @@ export function LanguageCollection({
 
         {started.length === 0 ? (
           <p className="rounded-card bg-elevated px-4 py-6 text-center text-label text-fg-muted hairline">
-            No languages started yet.
+            No tower started yet. Finish your first lesson and it appears here.
           </p>
         ) : (
           <motion.ul
@@ -113,7 +85,7 @@ export function LanguageCollection({
           </div>
 
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {locked.map(({ lang }) => (
+            {(showAll ? locked : locked.slice(0, 8)).map(({ lang }) => (
               <li key={lang.code}>
                 <LockedCard
                   code={lang.code}
@@ -124,6 +96,18 @@ export function LanguageCollection({
               </li>
             ))}
           </ul>
+          {locked.length > 8 && (
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                aria-expanded={showAll}
+                className="cursor-pointer rounded-pill bg-elevated px-4 py-2 text-label font-semibold text-fg-muted transition-colors hairline hover:text-fg"
+              >
+                {showAll ? 'Show fewer' : `Show all ${locked.length} languages`}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -145,7 +129,6 @@ function LanguageCard({
   active: boolean;
   onSelect: (lang: string) => void;
 }) {
-  const hue = hueFor(code);
   const pct = tower.height ? tower.built / tower.height : 0;
 
   return (
@@ -158,14 +141,16 @@ function LanguageCard({
       )}
       aria-label={`${name}: floor ${tower.built} of ${tower.height}`}
     >
-      {/* Portrait band — the language's own colour. */}
+      {/* Portrait band — semantic lamplight, not per-language raw hues. */}
       <div
-        className="relative flex h-24 items-end p-3"
-        style={{
-          background: `linear-gradient(150deg, hsl(${hue} 70% 46%), hsl(${hue + 24} 62% 28%))`,
-        }}
+        className={cn(
+          'relative flex h-24 items-end overflow-hidden bg-surface p-3 wood-grain',
+          active ? 'bg-primary/18' : 'bg-surface',
+        )}
       >
-        <span className="font-display text-lead font-bold leading-none text-white drop-shadow">
+        <span className="absolute inset-x-0 top-0 h-px bg-primary/50" />
+        <span className="absolute inset-x-0 bottom-0 h-6 bg-primary/10" />
+        <span className="relative font-display text-lead font-bold leading-none text-fg drop-shadow">
           {nativeName}
         </span>
 
@@ -175,7 +160,7 @@ function LanguageCard({
         </span>
 
         {tower.toppedOut && (
-          <span className="absolute right-2 top-2 rounded-pill bg-mastery px-2 py-0.5 text-micro font-bold text-white">
+          <span className="absolute right-2 top-2 rounded-pill bg-mastery px-2 py-0.5 text-micro font-bold text-bg">
             MAX
           </span>
         )}
@@ -216,8 +201,6 @@ function LockedCard({
   nativeName: string;
   onSelect: (lang: string) => void;
 }) {
-  const hue = hueFor(code);
-
   return (
     <button
       onClick={() => onSelect(code)}
@@ -225,12 +208,10 @@ function LockedCard({
       aria-label={`${name}: not started`}
     >
       <div
-        className="flex h-24 items-end p-3 grayscale transition-all group-hover:grayscale-0"
-        style={{
-          background: `linear-gradient(150deg, hsl(${hue} 40% 34%), hsl(${hue + 24} 34% 20%))`,
-        }}
+        className="relative flex h-24 items-end overflow-hidden bg-surface/70 p-3 grayscale transition-all group-hover:bg-primary/12 group-hover:grayscale-0 wood-grain"
       >
-        <span className="font-display text-lead font-bold leading-none text-white/85">
+        <span className="absolute inset-x-0 top-0 h-px bg-line-strong/40" />
+        <span className="relative font-display text-lead font-bold leading-none text-fg-muted">
           {nativeName}
         </span>
       </div>

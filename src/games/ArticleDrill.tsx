@@ -1,29 +1,15 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { popIn, staticVariants } from '../design/motion';
-import { languageByCode, type VocabItem } from '../engine/content';
+import { answerFeedback, popIn, spring, staticVariants } from '../design/motion';
+import { languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
 import { speak } from '../lib/speech';
 import { playClick, playFailure, playSuccess } from '../lib/audio';
 import { useStore, useTaughtVocab, useTodaysMix } from '../store';
-import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { EmptyGame, GameFrame, ResultsPanel, type GameResult } from './shared';
+import { ARTICLES, articleNouns, shuffle, type Article, type ArticleNoun } from './utils';
 
-const ARTICLES = ['der', 'die', 'das'] as const;
-type Article = (typeof ARTICLES)[number];
 const ROUNDS = 8;
-
-type Noun = { item: VocabItem; article: Article; noun: string };
-
-/** Pull the gendered nouns out of a vocab list — the ones written "der/die/das X".
- *  Exported so the games hub can hide this drill for languages that have none. */
-export function articleNouns(vocab: VocabItem[]): Noun[] {
-  const out: Noun[] = [];
-  for (const item of vocab) {
-    const m = /^(der|die|das)\s+(.+)$/.exec(item.term);
-    if (m) out.push({ item, article: m[1] as Article, noun: m[2] });
-  }
-  return out;
-}
 
 /**
  * der, die or das? German gender is memorised noun-by-noun, so a fast tap drill
@@ -47,7 +33,7 @@ export function ArticleDrill({ onExit }: { onExit: () => void }) {
   const mixRef = useRef(mix);
   mixRef.current = mix;
 
-  const prompts = useMemo<Noun[]>(() => {
+  const prompts = useMemo<ArticleNoun[]>(() => {
     const nouns = articleNouns(taught);
     const prioritized = new Set(mixRef.current.map((m) => m.skillId));
     const preferred = nouns.filter((n) => prioritized.has(n.item.skillId));
@@ -139,12 +125,17 @@ export function ArticleDrill({ onExit }: { onExit: () => void }) {
             const isPicked = picked === a;
             const reveal = picked !== null;
             return (
-              <button
+              <motion.button
                 key={a}
                 onClick={() => pick(a)}
                 disabled={reveal}
+                variants={reduced ? staticVariants : answerFeedback}
+                animate={reveal && isPicked ? (isCorrect ? 'correct' : 'wrong') : 'idle'}
+                whileHover={!reveal && !reduced ? { y: -2 } : undefined}
+                whileTap={!reveal && !reduced ? { scale: 0.97 } : undefined}
+                transition={reduced ? { duration: 0 } : spring.crisp}
                 className={cn(
-                  'min-h-[64px] rounded-card px-4 py-3 text-lead font-display font-semibold transition-colors',
+                  'min-h-[64px] cursor-pointer rounded-card px-4 py-3 text-lead font-display font-semibold transition-colors disabled:cursor-default',
                   !reveal && 'bg-elevated hairline hover:border-line-strong',
                   reveal && isCorrect && 'border border-mastery bg-mastery/15 text-mastery',
                   reveal && isPicked && !isCorrect && 'border border-danger bg-danger/15 text-danger',
@@ -152,7 +143,7 @@ export function ArticleDrill({ onExit }: { onExit: () => void }) {
                 )}
               >
                 {a}
-              </button>
+              </motion.button>
             );
           })}
         </div>

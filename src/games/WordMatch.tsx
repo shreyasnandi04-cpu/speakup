@@ -6,7 +6,8 @@ import { languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
 import { speak } from '../lib/speech';
 import { useStore, useTaughtVocab, useTodaysMix } from '../store';
-import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { EmptyGame, GameFrame, ResultsPanel, type GameResult } from './shared';
+import { shuffle } from './utils';
 import { playClick } from '../lib/audio';
 
 type Tile = {

@@ -4,11 +4,13 @@ import { type ReactNode, useState, useEffect } from 'react';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { CloseIcon, SparkIcon } from '../components/ui/Icons';
+import { BuildingIcon, CloseIcon, FlameIcon, GemIcon, SparkIcon } from '../components/ui/Icons';
 import { ProgressRing } from '../components/ui/ProgressRing';
 import { duration, ease, popIn, staticVariants } from '../design/motion';
 import { Confetti } from '../components/ui/Confetti';
-import { playSuccess, playFailure } from '../lib/audio';
+import { announceSessionEnd } from '../lib/session';
+import { HeartIcon } from '../components/ui/Icons';
+import { useLiveStreak, useStore } from '../store';
 
 export type GameResult = {
   correct: number;
@@ -35,10 +37,22 @@ export function GameFrame({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const reduced = useReducedMotion();
+  const streak = useLiveStreak();
+  const xp = useStore((s) => s.xp);
+  const gems = useStore((s) => s.gems);
+  const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+  const momentum = percent >= 70 ? 'Hot run' : percent > 0 ? 'Building' : 'Ready';
+
   return (
     <Card className="flex min-h-[520px] flex-col">
       <div className="mb-5 flex items-start justify-between gap-4">
         <div className="min-w-0">
+          <div className="mb-1 flex items-center gap-2 text-micro font-medium uppercase tracking-widest text-fg-subtle">
+            <span>Practice session</span>
+            <span className="h-1 w-1 rounded-full bg-primary/70" aria-hidden="true" />
+            <span className="tnum text-primary">{percent}%</span>
+          </div>
           <h2 className="text-title">{title}</h2>
           {hint && <p className="mt-1 text-label text-fg-muted">{hint}</p>}
         </div>
@@ -51,12 +65,32 @@ export function GameFrame({
         </button>
       </div>
 
-      <div className="mb-6 h-1 w-full overflow-hidden rounded-full bg-elevated">
+      <div className="mb-5 grid grid-cols-4 gap-2" aria-label="Practice run stats">
+        <RunStat icon={<SparkIcon size={13} />} label="Run" value={`${percent}%`} tone="primary" />
+        <RunStat icon={<FlameIcon size={13} />} label="Streak" value={`${streak}`} tone="warn" />
+        <RunStat icon={<GemIcon size={13} />} label="Gems" value={`${gems}`} tone="info" />
+        <RunStat icon={<SparkIcon size={13} />} label="XP" value={`${xp}`} tone="mastery" />
+      </div>
+
+      <div
+        className="mb-6 h-1 w-full overflow-hidden rounded-full bg-elevated"
+        role="progressbar"
+        aria-label={`${title} progress`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
         <motion.div
           className="h-full rounded-full bg-primary"
+          initial={reduced ? false : { width: 0 }}
           animate={{ width: `${Math.min(100, progress * 100)}%` }}
-          transition={{ duration: duration.base, ease: ease.out }}
+          transition={reduced ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
         />
+      </div>
+
+      <div className="mb-6 flex items-center justify-between gap-3 text-micro">
+        <span className="text-fg-subtle">{momentum}</span>
+        <span className="text-fg-subtle">Correct answers grow the tower</span>
       </div>
 
       <div className="flex-1">{children}</div>
@@ -76,21 +110,29 @@ export function ResultsPanel({
   onDone: () => void;
 }) {
   const reduced = useReducedMotion();
+  const navigate = useNavigate();
   const accuracy = result.total ? result.correct / result.total : 0;
   // Games bank gems (via answer(): 5 per correct, 1 per miss), not XP — XP is
   // reserved for speaking. Show what was actually earned so the number is real.
   const gemsEarned = result.correct * 5 + (result.total - result.correct);
   const [showConfetti, setShowConfetti] = useState(false);
+  const gainHeart = useStore((s) => s.gainHeart);
+  const hearts = useStore((s) => s.hearts);
+  const [earnedHeart, setEarnedHeart] = useState(false);
 
   useEffect(() => {
-    // Play celebratory sound and confetti if accuracy is good (70%+)
+    // Confetti for a good round (70%+); per-answer sounds come from the celebration layer.
     if (accuracy >= 0.7) {
       setShowConfetti(true);
-      playSuccess();
-    } else {
-      playFailure();
+      // Duolingo-style: practice earns back a lesson heart.
+      if (hearts < 5) {
+        gainHeart(1);
+        setEarnedHeart(true);
+      }
     }
-  }, [accuracy]);
+    announceSessionEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <motion.div
@@ -118,28 +160,86 @@ export function ResultsPanel({
         </p>
       </div>
 
-      <Badge tone="primary" icon={<SparkIcon size={13} />}>
-        +{gemsEarned} 💎 gems
-      </Badge>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Badge tone="primary" icon={<GemIcon size={13} />}>
+          +{gemsEarned} gems
+        </Badge>
+        {earnedHeart && (
+          <motion.span
+            initial={reduced ? false : { scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 12, delay: 0.4 }}
+          >
+            <Badge tone="danger" icon={<HeartIcon size={13} filled />}>
+              +1 heart
+            </Badge>
+          </motion.span>
+        )}
+      </div>
+
+      <div className="grid w-full max-w-sm grid-cols-3 gap-2">
+        <ResultStat label="Accuracy" value={`${Math.round(accuracy * 100)}%`} />
+        <ResultStat label="Skills" value={`${result.skillIds.length}`} />
+        <ResultStat label="Review" value={accuracy >= 0.7 ? 'Clear' : 'Ready'} />
+      </div>
+
+      <div className="w-full max-w-md border-y border-line/80 px-4 py-3 text-left">
+        <p className="text-label font-medium">Your run is part of the tower</p>
+        <p className="mt-1 text-micro text-fg-muted">
+          {accuracy >= 0.7
+            ? 'Ping is celebrating. Keep going to raise the next floor.'
+            : 'The misses are queued for a calmer return round.'}
+        </p>
+      </div>
 
       <div className="flex flex-wrap justify-center gap-2.5">
         <Button onClick={onReplay}>Play again</Button>
         <Button variant="secondary" onClick={onDone}>
           Back to games
         </Button>
+        <Button variant="ghost" onClick={() => navigate('/app/build')} icon={<BuildingIcon size={16} />}>
+          See tower
+        </Button>
       </div>
     </motion.div>
   );
 }
 
-/** Fisher-Yates — unbiased, unlike sort(() => Math.random() - 0.5). */
-export function shuffle<T>(items: T[]): T[] {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function RunStat({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  tone: 'primary' | 'mastery' | 'warn' | 'info';
+}) {
+  const toneClass = {
+    primary: 'text-primary',
+    mastery: 'text-mastery',
+    warn: 'text-warn',
+    info: 'text-info',
+  }[tone];
+  return (
+    <div className="min-w-0 border-l border-line/70 px-2.5 py-1 first:border-l-0">
+      <div className={`flex items-center gap-1 text-micro ${toneClass}`}>
+        {icon}
+        <span className="truncate">{label}</span>
+      </div>
+      <p className="tnum mt-0.5 text-label font-semibold text-fg">{value}</p>
+    </div>
+  );
+}
+
+function ResultStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border-l border-line/70 px-2.5 py-1 first:border-l-0">
+      <p className="text-micro text-fg-subtle">{label}</p>
+      <p className="tnum mt-0.5 text-label font-semibold text-fg">{value}</p>
+    </div>
+  );
 }
 
 /**

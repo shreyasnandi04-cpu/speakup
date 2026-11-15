@@ -219,3 +219,34 @@ export const AlertIcon = (p: IconProps) => (
     <path d="M12 10v4M12 16.8v.2" />
   </Svg>
 );
+
+export const GemIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m5.5 4.5 3.2-2h6.6l3.2 2 2 4-8 13-8-13 2-4Z" />
+    <path d="m5.5 4.5 6.5 1.8 6.5-1.8M3.5 8.5h17M12 6.3l-2.2 2.2L12 21.5l2.2-13L12 6.3Z" />
+  </Svg>
+);
+
+export const CompassIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.8" />
+    <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+  </Svg>
+);
+
+export const BrainIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9.3 4.2A3.2 3.2 0 0 0 6 7.3a3 3 0 0 0-1.2 5.8A3.3 3.3 0 0 0 8 18.7a3.2 3.2 0 0 0 4 1.1V4.8a3 3 0 0 0-2.7-.6Z" />
+    <path d="M14.7 4.2A3.2 3.2 0 0 1 18 7.3a3 3 0 0 1 1.2 5.8 3.3 3.3 0 0 1-3.2 5.6 3.2 3.2 0 0 1-4 1.1V4.8a3 3 0 0 1 2.7-.6Z" />
+    <path d="M8 8.5h2M14 8.5h2M8.5 13h1.5M14 13h1.5M9 17h1M14 17h1" />
+  </Svg>
+);
+
+export const HeartIcon = (p: IconProps & { filled?: boolean }) => (
+  <Svg {...p}>
+    <path
+      d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3Z"
+      fill={p.filled ? 'currentColor' : 'none'}
+    />
+  </Svg>
+);

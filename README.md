@@ -21,6 +21,14 @@ Where most apps bolt AI conversation onto a decade-old gamification core, SpeakU
 
 **Confidence-aware pacing.** Difficulty adapts to frustration signals — response latency, retries, streaks of misses. Behavioural signals only: no camera, no biometrics. That restraint is deliberate.
 
+**Village story mode.** One village per CEFR stage: A1 Arrival Village, A2 Market Town, B1 Harbour City, B2 University Quarter, C1 The Capital, C2 The Summit. Walk into the bakery, station, diner or hotel and handle daily life in the target language: a match-the-columns warm-up, then a conversation where replies alternate between picking and building the sentence from word tiles (or speaking / typing). Three daily errands pay gems. Leaving a village needs every conversation in it plus that stage's band exam.
+
+**The cast.** Original characters with jobs: Ping (guide), Bruno (bakery, food), Kiki (speed games), Professor Tortle (exams), Nova (pronunciation lab) and Rook (league rival). Animated SVG on one rig with idle, talk, cheer, sad and think moods.
+
+**Game layer.** Streaks with local-time days and freezes, daily XP goal ring, week strip, hearts (lost on lesson mistakes, regenerate, refill with gems or by practising), combo banners, floating XP and gem rewards, streak and goal celebrations, a daily treasure chest, a weekly league, and Word Duel: an HP battle against Rook where fast correct answers strike and critical hits come every third in a row. Synthesized sound effects (on by default, switch off in Settings).
+
+**Strict exams.** Six band exams (A1 to C2), each with equal reading, listening, writing (typed, no options) and speaking sections. Pass marks rise from 80% to 95% overall, and every section must also clear its own bar (70% at A1 rising to 85% at C2). Three failed attempts lock the exam until the lessons are done.
+
 ## Tech stack
 
 React 19 · TypeScript · Vite 7 · Tailwind CSS · Framer Motion · Zustand · React Router
@@ -64,6 +72,7 @@ Worth being straight about, since this is a prototype:
 
 - **Real:** speech recognition, text-to-speech, and the microphone waveform all run live through the Web Speech API and an `AnalyserNode`. These need **Chrome or Edge** — Safari and Firefox lack `SpeechRecognition`, and the app degrades with an explicit notice rather than failing silently.
 - **Heuristic:** per-phoneme pronunciation scores. Browser speech APIs only expose a transcript, so scores are derived from transcript similarity weighted by which sounds are known to be hard for learners. A production build would swap in a forced aligner (wav2vec2/MFA) over the raw audio — `scorePronunciation()` is the single function that changes.
-- **Scripted:** AI conversation runs on a scenario dialogue graph, not a language model. No API key is required to run the app.
+- **Scripted:** AI conversation, Ping's tutor chat and the village run on scenario dialogue graphs, not a language model. Every village from A1 to C2 is fully scripted in German, English and Spanish (19 scenes each); French and Japanese have the café scene. No API key is required.
+- **Simulated:** league rivals, including Rook, are generated locally until online accounts exist. Your own XP is real.
 
 Progress persists to `localStorage`; there is no backend.

@@ -160,7 +160,7 @@ export function PathMap({
                 className={cn(
                   'absolute inset-0 grid place-items-center rounded-full border-4',
                   floor.complete
-                    ? 'border-mastery/70 bg-mastery text-white'
+                    ? 'border-mastery/70 bg-mastery text-bg'
                     : isCurrent
                       ? 'border-primary/70 bg-primary text-on-primary'
                       : floor.locked

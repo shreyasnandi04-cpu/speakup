@@ -7,7 +7,8 @@ import { getSkill, languageByCode, sentencesForLang } from '../engine/content';
 import { cn } from '../lib/cn';
 import { speak } from '../lib/speech';
 import { useStore } from '../store';
-import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { EmptyGame, GameFrame, ResultsPanel, type GameResult } from './shared';
+import { rotateByNonce, shuffle } from './utils';
 import { playClick } from '../lib/audio';
 
 const ROUNDS = 5;
@@ -32,7 +33,7 @@ export function SentenceBuilder({ onExit }: { onExit: () => void }) {
   const startedAt = useRef(Date.now());
 
   const sentences = useMemo(
-    () => shuffle(sentencesForLang(targetLang)).slice(0, ROUNDS),
+    () => shuffle(rotateByNonce(sentencesForLang(targetLang), seed)).slice(0, ROUNDS),
     [targetLang, seed],
   );
   const current = sentences[round];

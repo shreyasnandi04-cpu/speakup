@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ExamParts } from '../components/ExamParts';
 import { Confetti } from '../components/ui/Confetti';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -13,6 +14,9 @@ import { fogAt } from '../engine/fog';
 import {
   buildTest,
   correctAnswer,
+  EXAM_PARTS,
+  PART_PASS_MARK,
+  partFor,
   promptFor,
   SPOKEN_PASS_MARK,
   TEST_PASS_MARK,
@@ -28,7 +32,7 @@ import { useStore } from '../store';
 /**
  * A level test — an exam, not a lesson.
  *
- * No hints, no per-question reveal: you answer all ten, then get graded. Every
+ * No hints, no per-question reveal: you complete the floor's skill test, then get graded. Every
  * answer feeds the mastery model under exam conditions (choice params, no help),
  * so passing the test is genuinely what pushes the floor over the certification
  * line rather than a cosmetic pass/fail laid on top.
@@ -70,6 +74,7 @@ export function TestScreen() {
 
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const shownAt = useRef(Date.now());
   const scored = useRef(false);
@@ -114,6 +119,12 @@ export function TestScreen() {
     }
   }, [index, q, lang.locale, fog.rate]);
 
+  useEffect(() => {
+    setDraft(q ? answers[q.id] ?? '' : '');
+    // Reset only when the question changes, not while the learner is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+
   useEffect(() => () => stopSpeaking(), []);
 
   // All hooks run unconditionally (rules of hooks); the empty-test guard is below.
@@ -157,13 +168,19 @@ export function TestScreen() {
 
   const correctCount = results.filter((r) => r.correct).length;
   const score = test.questions.length ? correctCount / test.questions.length : 0;
-  const passed = score >= test.passMark;
+  const partScores = EXAM_PARTS.map((part) => {
+    const partResults = results.filter((result) => partFor(result.question.kind) === part.id);
+    const correct = partResults.filter((result) => result.correct).length;
+    return { ...part, correct, total: partResults.length, score: partResults.length ? correct / partResults.length : 0 };
+  });
+  const testedPartScores = partScores.filter((part) => part.total > 0);
+  const passed = score >= test.passMark && testedPartScores.every((part) => part.score >= PART_PASS_MARK);
   const allAnswered = test.questions.every((question) => answers[question.id] !== undefined);
 
   // Record every answer to the mastery model, once, at submit. On a pass, the
   // level is recorded in the gate ledger — that is what unlocks the next level.
   const kindOf = (k: TestQuestion['kind']) =>
-    k === 'speak' ? 'speech' : k === 'produce' ? 'typed' : 'choice';
+    k === 'speak' ? 'speech' : k === 'produce' ? 'typed' : k === 'listen' ? 'listening' : 'choice';
 
   const submit = () => {
     if (scored.current) return;
@@ -174,7 +191,7 @@ export function TestScreen() {
       const ms = latencies.current.get(r.question.id) ?? 5000;
       answer(r.question.item.skillId, r.correct, ms, kindOf(r.question.kind));
     }
-    if (score >= test.passMark) {
+    if (passed) {
       recordTestPass(targetLang, floor.level);
       playSuccess();
       // Pin the best take of a cleared Gatekeeper to this floor, forever.
@@ -235,11 +252,19 @@ export function TestScreen() {
                 pass mark {Math.round(TEST_PASS_MARK * 100)}%
               </span>
             </div>
+            <div className="grid w-full max-w-md grid-cols-1 gap-2 text-left sm:grid-cols-2">
+              {testedPartScores.map((part) => (
+                <div key={part.id} className={cn('rounded-card px-2.5 py-2 hairline', part.score >= PART_PASS_MARK ? 'border-mastery/30 bg-mastery/8' : 'border-danger/30 bg-danger/8')}>
+                  <p className="text-micro text-fg-subtle">{part.label}</p>
+                  <p className={cn('mt-1 font-display text-label font-semibold', part.score >= PART_PASS_MARK ? 'text-mastery' : 'text-danger')}>
+                    {Math.round(part.score * 100)}%
+                  </p>
+                </div>
+              ))}
+            </div>
             <p className="max-w-sm text-label text-fg-muted">
               {passed
-                ? test.isGatekeeper
-                  ? 'Spoken, not tapped — this floor is a permanent anchor now. You never fall below it.'
-                  : 'That floor is now certified. Keep climbing.'
+                ? `${floor.title} was completed under strict scoring. That floor is now certified.`
                 : 'The ones you missed have been pushed up your review queue. Practise, then retake.'}
             </p>
           </div>
@@ -305,6 +330,12 @@ export function TestScreen() {
     }
   };
 
+  const commitTyped = () => {
+    if (!draft.trim()) return;
+    setAnswers((a) => ({ ...a, [q.id]: draft.trim() }));
+    if (index + 1 < test.questions.length) setIndex((i) => i + 1);
+  };
+
   const startSpeaking = () => {
     setListening(true);
     recognition.start();
@@ -363,9 +394,11 @@ export function TestScreen() {
           />
         </div>
         <Badge tone={test.isGatekeeper ? 'danger' : 'warn'}>
-          {test.isGatekeeper ? 'Gatekeeper' : 'Test'} · {index + 1}/{test.questions.length}
+          {test.isGatekeeper ? 'Gatekeeper' : 'Exam'} · {index + 1}/{test.questions.length}
         </Badge>
       </div>
+
+      <ExamParts active={partFor(q?.kind ?? 'recall')} />
 
       <Card>
         <AnimatePresence mode="wait">
@@ -410,8 +443,8 @@ export function TestScreen() {
               <div className="flex flex-col items-center gap-3">
                 {!speechRecognitionSupported() ? (
                   <p className="text-center text-label text-fg-muted">
-                    This Gatekeeper needs speech recognition — open SpeakUp in Chrome or Edge to
-                    climb past it.
+                    This speaking section needs speech recognition — open SpeakUp in Chrome or Edge
+                    to complete the exam.
                   </p>
                 ) : (
                   <>
@@ -444,6 +477,30 @@ export function TestScreen() {
                   </>
                 )}
               </div>
+            ) : q.kind === 'produce' && q.typed ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  commitTyped();
+                }}
+                className="flex flex-col items-center gap-3"
+              >
+                <input
+                  autoFocus
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="Write the answer…"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  className="w-full max-w-sm rounded-card bg-elevated px-4 py-3 text-center text-lead text-fg outline-none hairline transition-colors placeholder:text-fg-subtle focus-visible:border-primary"
+                />
+                <p className="text-micro text-fg-subtle">Writing is typed in every exam. No options.</p>
+                <Button type="submit" disabled={!draft.trim()}>
+                  {index + 1 < test.questions.length ? 'Continue' : 'Finish answers'}
+                </Button>
+              </form>
             ) : (
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {q.options.map((opt) => {
@@ -481,21 +538,9 @@ export function TestScreen() {
           Back
         </Button>
 
-        {/* No Skip on a Gatekeeper. Submit already refuses an unanswered test,
-            so skipping never actually opened the gate — but offering the button
-            on the one screen that cannot be skipped reads as a way through. */}
+        {/* No skip: every question in this floor skill must be completed. */}
         {index + 1 < test.questions.length ? (
-          test.isGatekeeper ? (
-            <span className="text-micro text-fg-subtle">Every floor here is spoken</span>
-          ) : (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setIndex((i) => Math.min(test.questions.length - 1, i + 1))}
-            >
-              Skip
-            </Button>
-          )
+          <span className="text-micro text-fg-subtle">Complete this floor to continue</span>
         ) : (
           <Button size="sm" onClick={submit} disabled={!allAnswered}>
             {allAnswered ? 'Submit test' : 'Answer all to submit'}

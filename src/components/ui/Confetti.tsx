@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 type ConfettiProps = {
   active: boolean;
@@ -17,22 +18,12 @@ type Particle = {
   opacity: number;
 };
 
-const COLORS = [
-  '#8184F6', // primary
-  '#34C77B', // mastery/emerald
-  '#6AB2F0', // info/cyan
-  '#E9B24A', // warning/gold
-  '#F47174', // danger/rose
-  '#A78BFA', // violet
-];
+const COLOR_TOKENS = ['primary', 'mastery', 'info', 'warn', 'danger'] as const;
 
 export function Confetti({ active, onComplete }: ConfettiProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const activeRef = useRef(active);
-
-  useEffect(() => {
-    activeRef.current = active;
-  }, [active]);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     if (!active) return;
@@ -42,6 +33,14 @@ export function Confetti({ active, onComplete }: ConfettiProps) {
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    // Resolve the current theme at launch so celebrations stay inside the
+    // walnut, gold and moss palette in both light and dark modes.
+    const styles = getComputedStyle(document.documentElement);
+    const colors = COLOR_TOKENS.map((token) => {
+      const value = styles.getPropertyValue(`--${token}`).trim();
+      return value ? `rgb(${value})` : 'rgb(169 124 58)';
+    });
 
     let animationFrameId: number;
     let particles: Particle[] = [];
@@ -63,7 +62,7 @@ export function Confetti({ active, onComplete }: ConfettiProps) {
           x: canvas.width / 2,
           y: canvas.height + 20,
           size: Math.random() * 8 + 6,
-          color: COLORS[Math.floor(Math.random() * COLORS.length)],
+          color: colors[Math.floor(Math.random() * colors.length)],
           speedX: (Math.random() - 0.5) * 20,
           speedY: -Math.random() * 15 - 10,
           rotation: Math.random() * Math.PI * 2,
@@ -111,7 +110,7 @@ export function Confetti({ active, onComplete }: ConfettiProps) {
       if (alive) {
         animationFrameId = requestAnimationFrame(draw);
       } else {
-        onComplete?.();
+        onCompleteRef.current?.();
       }
     };
 
@@ -121,15 +120,19 @@ export function Confetti({ active, onComplete }: ConfettiProps) {
       window.removeEventListener('resize', resizeCanvas);
       cancelAnimationFrame(animationFrameId);
     };
-  }, [active, onComplete]);
+  }, [active]);
 
   if (!active) return null;
 
-  return (
+  // Portal to <body> so the burst covers the whole screen even when the
+  // caller sits inside a transformed (animating) page wrapper. Normal blending:
+  // 'screen' washed the confetti out to near-white on the light theme.
+  return createPortal(
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 z-50 h-full w-full"
-      style={{ mixBlendMode: 'screen' }}
-    />
+      className="pointer-events-none fixed inset-0 z-[110] h-full w-full"
+      aria-hidden="true"
+    />,
+    document.body,
   );
 }

@@ -22,25 +22,43 @@ export type TestQuestion =
   | { id: string; kind: 'listen'; item: VocabItem; options: string[] } // heard word → meaning
   | { id: string; kind: 'speak'; item: VocabItem; options: [] }; // say it out loud
 
+export type ExamPartId = 'reading' | 'listening' | 'writing' | 'speaking';
+
+export const EXAM_PARTS: Array<{ id: ExamPartId; label: string }> = [
+  { id: 'reading', label: 'Reading' },
+  { id: 'listening', label: 'Listening' },
+  { id: 'writing', label: 'Writing' },
+  { id: 'speaking', label: 'Speaking' },
+];
+
+export function partFor(kind: TestQuestion['kind']): ExamPartId {
+  switch (kind) {
+    case 'recall':
+      return 'reading';
+    case 'listen':
+      return 'listening';
+    case 'produce':
+      return 'writing';
+    case 'speak':
+      return 'speaking';
+  }
+}
+
 export type Test = {
   level: number;
   skillIds: string[];
   questions: TestQuestion[];
   /** Fraction correct required to certify the floor. */
   passMark: number;
-  /**
-   * Milestone floors are Gatekeepers: every question is spoken, so a rank
-   * cannot be reached by tapping. This is the gate the whole tower leans on —
-   * if it can be passed silently, "floor 30" stops being a claim about speech.
-   */
+  /** Milestone floors receive the stronger Gatekeeper treatment in the UI. */
   isGatekeeper: boolean;
 };
 
-/** Number of graded questions in a level test. */
-const QUESTION_COUNT = 10;
-/** A Gatekeeper is shorter — speaking ten times is a lot more work than tapping. */
-const GATEKEEPER_COUNT = 5;
+/** Every floor test has twelve questions in that floor's exam skill. */
+const QUESTION_COUNT = 12;
 export const TEST_PASS_MARK = 0.8;
+/** Each exam part must clear this bar too; overall score alone is not enough. */
+export const PART_PASS_MARK = 2 / 3;
 
 /**
  * How close a spoken attempt must be to count.
@@ -88,30 +106,34 @@ export function buildTest(floor: Floor, lang: string): Test {
   const floorPool = floor.skillIds.flatMap((id) => vocabForSkill(id));
   const langPool = vocabForLang(lang);
 
-  const words = shuffle(floorPool);
+  const words = shuffle(floorPool.length ? floorPool : langPool);
   const isGatekeeper = floor.isMilestone;
 
-  // A Gatekeeper is spoken end to end; ordinary floors cycle the tap types.
-  const count = Math.min(
-    isGatekeeper ? GATEKEEPER_COUNT : QUESTION_COUNT,
-    Math.max(words.length, 1),
-  );
-  const kinds = ['recall', 'produce', 'listen'] as const;
+  // A tower floor certifies one exam skill. The CEFR band exam is the place
+  // where all four skills are checked together.
+  const count = QUESTION_COUNT;
+  const kindForFocus = {
+    reading: 'recall',
+    listening: 'listen',
+    writing: 'produce',
+    speaking: 'speak',
+  } as const satisfies Record<Floor['focus'], TestQuestion['kind']>;
+  const kind = kindForFocus[floor.focus];
 
   const questions: TestQuestion[] = [];
   for (let i = 0; i < count; i++) {
     const item = words[i % words.length];
-    if (isGatekeeper) {
-      questions.push({ id: `q${i}-${item.id}`, kind: 'speak', item, options: [] });
+    if (kind === 'speak') {
+      questions.push({ id: `q${i}-${item.id}`, kind, item, options: [] });
       continue;
     }
-    const kind = kinds[i % kinds.length];
     const key = kind === 'produce' ? 'term' : 'translation';
     questions.push({
       id: `q${i}-${item.id}`,
       kind,
       item,
       options: optionsFor(item, floorPool, langPool, key),
+      ...(kind === 'produce' ? { typed: true } : {}),
     });
   }
 

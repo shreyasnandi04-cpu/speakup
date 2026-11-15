@@ -316,6 +316,47 @@ const SENTENCE_DICTIONARY: Record<string, string[]> = {
   af: ['Dit', 'is', 'n', 'pragtige', 'dag'],
 };
 
+const GENERATED_PERSONA_NAMES: Record<string, [string, string]> = {
+  tr: ['Aylin', 'Emre'],
+  nl: ['Sanne', 'Bram'],
+  vi: ['Linh', 'Minh'],
+  sv: ['Elsa', 'Oskar'],
+  pl: ['Zofia', 'Marek'],
+  uk: ['Olena', 'Andriy'],
+  th: ['Mali', 'Anan'],
+  el: ['Eleni', 'Nikos'],
+  he: ['Noa', 'Eitan'],
+  cs: ['Tereza', 'Jakub'],
+  hu: ['Anna', 'Mate'],
+  ro: ['Ioana', 'Andrei'],
+  fi: ['Aino', 'Mikko'],
+  da: ['Freja', 'Mads'],
+  no: ['Ingrid', 'Lars'],
+  id: ['Sari', 'Rafi'],
+  ms: ['Aina', 'Hakim'],
+  tl: ['Maya', 'Paolo'],
+  fa: ['Sara', 'Reza'],
+  ur: ['Ayesha', 'Hamza'],
+  bn: ['Maya', 'Arjun'],
+  ta: ['Meena', 'Arun'],
+  te: ['Anika', 'Ravi'],
+  sw: ['Asha', 'Juma'],
+  ca: ['Laia', 'Marc'],
+  hr: ['Maja', 'Luka'],
+  sk: ['Zuzana', 'Tomas'],
+  sl: ['Nika', 'Luka'],
+  bg: ['Mila', 'Ivan'],
+  sr: ['Ana', 'Milan'],
+  lt: ['Ieva', 'Tomas'],
+  lv: ['Liga', 'Janis'],
+  et: ['Kadi', 'Marten'],
+  is: ['Elin', 'Aron'],
+  ga: ['Aoife', 'Cian'],
+  cy: ['Eleri', 'Dylan'],
+  af: ['Anika', 'Pieter'],
+  ka: ['Nino', 'Giorgi'],
+};
+
 // Build programmatically computed databases
 const dynamicSkills: Skill[] = [];
 const dynamicVocab: VocabItem[] = [];
@@ -360,14 +401,16 @@ NEW_LANG_CODES.forEach((langObj) => {
     distractors: ['not', 'bad', 'hard']
   });
 
-  // Add 2 Personas per new language
+  const [patientPersonaName, naturalPersonaName] = GENERATED_PERSONA_NAMES[code] ?? ['Mira', 'Niko'];
+
+  // Add 2 personas per new language
   dynamicPersonas.push(
     {
       id: `p.${code}.1`,
       lang: code,
-      name: `Ayla (${name} AI)`,
-      region: `${name} Standard Voice`,
-      personality: `Patient and friendly AI tutor for ${name}.`,
+      name: patientPersonaName,
+      region: `${name} standard conversation`,
+      personality: `Patient, clear ${name} practice partner.`,
       pace: 'slow',
       voiceLocale: langObj.locale,
       accentHue: 120
@@ -375,9 +418,9 @@ NEW_LANG_CODES.forEach((langObj) => {
     {
       id: `p.${code}.2`,
       lang: code,
-      name: `Kaan (${name} Live)`,
-      region: `${name} Dynamic Accent`,
-      personality: `Fast-paced interactive dialogue partner.`,
+      name: naturalPersonaName,
+      region: `${name} everyday conversation`,
+      personality: `Natural-paced ${name} dialogue partner.`,
       pace: 'natural',
       voiceLocale: langObj.locale,
       accentHue: 280
@@ -392,18 +435,70 @@ NEW_LANG_CODES.forEach((langObj) => {
   entries are dropped rather than merged — keeping both would mean two competing
   Spanish skill sets and duplicate words in the same lesson.
 */
-export const SKILLS: Skill[] = [
+const seedSkills: Skill[] = [
   ...baseSkills.filter((s) => s.lang !== 'es' && s.lang !== 'de'),
   ...ES_SKILLS,
   ...DE_SKILLS,
   ...dynamicSkills,
 ];
-export const VOCAB: VocabItem[] = [
+const seedVocab: VocabItem[] = [
   ...baseVocab.filter((v) => !v.skillId.startsWith('es.') && !v.skillId.startsWith('de.')),
   ...ES_VOCAB,
   ...DE_VOCAB,
   ...dynamicVocab,
 ];
+
+/*
+  Course contract for every language. Spanish and German have richer authored
+  units; the remaining languages still need a reliable A1-C2 learning surface
+  while their deeper native content is being authored. These scaffold units
+  keep every lesson and exam real, language-specific, and testable instead of
+  silently falling back to an empty lesson.
+*/
+const curriculumSkills: Skill[] = [];
+const curriculumVocab: VocabItem[] = [];
+const curriculumBands: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const seedSkillById = new Map(seedSkills.map((skill) => [skill.id, skill]));
+
+for (const language of LANGUAGES) {
+  const languageVocab = seedVocab.filter((item) => item.skillId.startsWith(`${language.code}.`));
+  const fallback = languageVocab.length
+    ? languageVocab
+    : [{
+        id: `v.${language.code}.fallback`,
+        skillId: `${language.code}.greet`,
+        term: language.name,
+        translation: language.name,
+        ipa: language.name,
+        phonemes: [language.code],
+      } satisfies VocabItem];
+
+  for (const band of curriculumBands) {
+    const bandSource = languageVocab.filter((item) => seedSkillById.get(item.skillId)?.cefr === band);
+    const source = bandSource.length ? bandSource : fallback;
+    const skillId = `${language.code}.curriculum.${band.toLowerCase()}`;
+    const bandIndex = curriculumBands.indexOf(band);
+    curriculumSkills.push({
+      id: skillId,
+      lang: language.code,
+      label: `${band} core communication`,
+      cefr: band,
+      kind: bandIndex < 2 ? 'vocab' : bandIndex < 4 ? 'grammar' : 'speaking',
+    });
+
+    for (let i = 0; i < 8; i += 1) {
+      const item = source[i % source.length];
+      curriculumVocab.push({
+        ...item,
+        id: `v.${language.code}.${band.toLowerCase()}.${i + 1}`,
+        skillId,
+      });
+    }
+  }
+}
+
+export const SKILLS: Skill[] = [...seedSkills, ...curriculumSkills];
+export const VOCAB: VocabItem[] = [...seedVocab, ...curriculumVocab];
 export const SENTENCES: SentenceItem[] = [
   ...baseSentences.filter((s) => !s.skillId.startsWith('es.') && !s.skillId.startsWith('de.')),
   ...ES_SENTENCES,
@@ -425,6 +520,9 @@ export const SCENARIOS: Scenario[] = [
   { id: 'sc.lost', label: 'You are lost', goal: 'Ask for directions and confirm you understood', targetSkills: ['travel', 'greet'] },
   { id: 'sc.smalltalk', label: 'Small talk with a neighbour', goal: 'Introduce yourself and keep it going for 2 minutes', targetSkills: ['greet'] },
   { id: 'sc.complaint', label: 'Something is wrong with your order', goal: 'Complain politely and get it fixed', targetSkills: ['food'] },
+  { id: 'sc.market', label: 'At the market stall', goal: 'Buy fruit, ask the price, pay', targetSkills: ['food'] },
+  { id: 'sc.hotel', label: 'Checking into a hotel', goal: 'Give your name, ask about breakfast', targetSkills: ['travel', 'greet'] },
+  { id: 'sc.pharmacy', label: 'At the pharmacy', goal: 'Explain what you need and understand the dose', targetSkills: ['greet'] },
 ];
 
 const skillById = new Map(SKILLS.map((s) => [s.id, s]));

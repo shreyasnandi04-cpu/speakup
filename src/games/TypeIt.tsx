@@ -8,7 +8,8 @@ import { cn } from '../lib/cn';
 import { speak } from '../lib/speech';
 import { playClick, playFailure, playSuccess } from '../lib/audio';
 import { useStore, useTaughtVocab, useTodaysMix } from '../store';
-import { EmptyGame, GameFrame, ResultsPanel, shuffle, type GameResult } from './shared';
+import { EmptyGame, GameFrame, ResultsPanel, type GameResult } from './shared';
+import { shuffle } from './utils';
 
 const ROUNDS = 6;
 
@@ -150,7 +151,10 @@ export function TypeIt({ onExit }: { onExit: () => void }) {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') (checked === null ? check() : next());
+              if (e.key === 'Enter') {
+                if (checked === null) check();
+                else next();
+              }
             }}
             disabled={checked !== null}
             autoComplete="off"

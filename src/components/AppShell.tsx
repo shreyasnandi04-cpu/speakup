@@ -4,17 +4,21 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { spring } from '../design/motion';
 import { LANGUAGES, languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
-import { setSoundEnabled } from '../lib/audio';
-import { useStore } from '../store';
+import { useHearts, useLiveStreak, useStore } from '../store';
 import { LogoMark } from './ui/Logo';
 import { SettingsModal } from './SettingsModal';
 import { ShopModal } from './ShopModal';
+import { PixelWorldBackdrop } from './PixelWorldBackdrop';
 import { TutorBuddy } from './TutorBuddy';
+import { CelebrationLayer } from './CelebrationLayer';
 import {
   BuildingIcon,
   CallIcon,
   ExamIcon,
   FlameIcon,
+  GemIcon,
+  HeartIcon,
+  TownIcon,
   GameIcon,
   HomeIcon,
   MoonIcon,
@@ -45,6 +49,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { to: '/app/profile', label: 'Profile', Icon: UserIcon },
   { to: '/app', label: 'Learn', Icon: HomeIcon },
+  { to: '/app/village', label: 'Village', Icon: TownIcon },
   { to: '/app/tests', label: 'Tests', Icon: ExamIcon },
   { to: '/app/play', label: 'Practice', Icon: GameIcon },
   { to: '/app/call', label: 'Call', Icon: CallIcon },
@@ -54,14 +59,14 @@ const NAV: NavItem[] = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const streak = useStore((s) => s.streak);
+  const streak = useLiveStreak();
   const xp = useStore((s) => s.xp);
   const targetLang = useStore((s) => s.profile.targetLang);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
   const startLanguage = useStore((s) => s.startLanguage);
   const ensureStudentId = useStore((s) => s.ensureStudentId);
-  const soundEnabled = useStore((s) => s.soundEnabled);
+  const refreshDaily = useStore((s) => s.refreshDaily);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isShopOpen, setIsShopOpen] = useState(false);
@@ -80,18 +85,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     ensureStudentId();
   }, [ensureStudentId]);
 
-  // The audio module keeps its own module-level flag (call sites don't read
-  // the store), so a fresh page load has to push the persisted preference in.
+  // Roll daily missions over on app open, not only on the first answer of the
+  // day, so yesterday's claimed missions don't leave the panel empty.
   useEffect(() => {
-    setSoundEnabled(soundEnabled);
-  }, [soundEnabled]);
+    refreshDaily();
+    const onFocus = () => refreshDaily();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshDaily]);
 
   return (
-    <div className="ambient-field wood-grain grain-overlay min-h-dvh relative overflow-hidden">
-      {/* Drifting background neon blobs */}
-      <div className="absolute top-[-15%] left-[-15%] w-[60%] h-[60%] rounded-full bg-primary/10 blur-[120px] pointer-events-none animate-float-slow lamp-glow z-0" />
-      <div className="absolute bottom-[-15%] right-[-15%] w-[60%] h-[60%] rounded-full bg-mastery/10 blur-[120px] pointer-events-none animate-float-medium lamp-glow z-0" />
-
+    <div className="ambient-field grain-overlay min-h-dvh relative overflow-clip">
+      <PixelWorldBackdrop />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-pill focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
@@ -99,16 +104,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex w-full max-w-[1400px] gap-8 px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto flex w-full max-w-[1400px] gap-8 px-4 sm:px-6 lg:px-8">
         {/* Sidebar takes over at lg — adaptive-navigation. */}
-        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col py-8 lg:flex">
+        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto py-6 [scrollbar-width:none] lg:flex [@media(max-height:760px)]:py-4">
           <Brand />
-          <nav aria-label="Main" className="mt-10 flex flex-col gap-1">
+          <nav aria-label="Main" className="mt-10 flex flex-col gap-1 [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:gap-0.5">
             {NAV.map((item) => (
               <SideLink key={item.to} item={item} active={isActive(pathname, item.to)} />
             ))}
           </nav>
-          <div className="mt-auto flex flex-col gap-3.5">
+          <div className="mt-auto flex flex-col gap-3.5 pt-4 [@media(max-height:760px)]:gap-2.5">
             <StatRow streak={streak} xp={xp} onShopOpen={() => setIsShopOpen(true)} />
             <div className="flex flex-col gap-1.5">
               <span className="text-micro text-fg-subtle px-1 font-medium">Language</span>
@@ -123,12 +128,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0 flex-1">
           {/* Compact header for < lg, where the sidebar is not shown. */}
-          <header className="flex items-center justify-between gap-3 py-5 lg:hidden">
+          <header className="sticky top-0 z-30 -mx-4 flex items-center justify-between gap-3 border-b border-line/70 bg-bg/80 px-4 py-4 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:hidden">
             <Brand compact />
             <div className="flex items-center gap-2">
               <StatRow streak={streak} xp={xp} compact onShopOpen={() => setIsShopOpen(true)} />
               <LanguageSelector targetLang={targetLang} onChange={handleLanguageChange} compact />
-              <ThemeToggle theme={theme} onToggle={toggleTheme} compact />
+              {/* Dark mode lives in Settings on phones; the header had no room for it. */}
+              <ThemeToggle theme={theme} onToggle={toggleTheme} compact className="hidden sm:flex" />
               <SettingsToggle onClick={() => setIsSettingsOpen(true)} compact />
             </div>
           </header>
@@ -143,8 +149,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          {/* Bottom padding clears the fixed mobile bar (fixed-element-offset). */}
-          <div className="pb-28 lg:pb-16">{children}</div>
+          {/*
+            Bottom padding clears the fixed mobile bar plus Ping's ground strip,
+            so the last card on every page can scroll fully into view instead
+            of sitting under the strip.
+          */}
+          <div className="pb-[190px] lg:pb-36">{children}</div>
         </div>
       </div>
 
@@ -162,8 +172,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Ping — the roaming study buddy, present on every in-app screen. */}
-      <TutorBuddy />
+      {/* Ping roams normal app screens; the call screen has its own full video-call stage. */}
+      {/*
+        Ping roams normal app screens. During a lesson, game, exam or call he
+        stepped onto the answer buttons, so focus screens get a clear stage.
+      */}
+      {!/^\/app\/(call|lesson|exam|lab|village|play\/.+)/.test(pathname) && <TutorBuddy />}
+      <CelebrationLayer />
     </div>
   );
 }
@@ -174,10 +189,11 @@ function isActive(pathname: string, to: string): boolean {
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
-      <LogoMark size={36} />
+    <Link to="/" className="group flex items-center gap-2.5">
+      <LogoMark size={36} className="transition-transform duration-300 ease-out group-hover:scale-105" />
       {!compact && <span className="font-display text-title font-bold tracking-tight text-fg">SpeakUp</span>}
-      {compact && <span className="font-display text-lead font-bold text-fg">SpeakUp</span>}
+      {/* On small phones the header needs the room for stats, so the wordmark hides. */}
+      {compact && <span className="hidden font-display text-lead font-bold text-fg min-[440px]:inline">SpeakUp</span>}
     </Link>
   );
 }
@@ -188,8 +204,8 @@ function SideLink({ item, active }: { item: NavItem; active: boolean }) {
     <NavLink
       to={item.to}
       className={cn(
-        'relative flex min-h-[48px] items-center gap-3 rounded-xl px-3.5 text-body',
-        'transition-colors duration-200 cursor-pointer',
+        'relative flex min-h-[48px] items-center gap-3 rounded-xl px-3.5 text-body [@media(max-height:760px)]:min-h-[38px]',
+        'cursor-pointer transition-[background-color,color,transform] duration-200 hover:-translate-y-0.5',
         active ? 'text-fg' : 'text-fg-muted hover:bg-elevated hover:text-fg',
       )}
       aria-current={active ? 'page' : undefined}
@@ -230,7 +246,7 @@ function BottomNav({ pathname }: { pathname: string }) {
               <NavLink
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
-                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-1 cursor-pointer"
+                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors duration-200 hover:bg-elevated/60 cursor-pointer"
               >
                 {active && !reduced && (
                   <motion.span
@@ -270,25 +286,37 @@ function StatRow({
   onShopOpen: () => void;
 }) {
   const gems = useStore((s) => s.gems);
+  const { hearts } = useHearts();
 
   return (
-    <div className={cn('flex items-center gap-2', compact ? '' : 'flex-col items-stretch')}>
-      <div className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline">
+    // Sidebar: a 2x2 grid of stats keeps the menu from getting crowded on short laptops.
+    <div className={cn(compact ? 'flex items-center gap-2' : 'grid grid-cols-2 gap-2')}>
+      <div className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline transition-transform duration-200 hover:-translate-y-0.5">
         <FlameIcon size={15} className={streak > 0 ? 'text-warn' : 'text-fg-subtle'} />
-        <span className="tnum text-label font-medium">{streak}</span>
-        {!compact && <span className="text-micro text-fg-subtle">day streak</span>}
+        <PopNumber value={streak} />
+        {!compact && <span className="text-micro text-fg-subtle">streak</span>}
       </div>
-      <div className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline">
-        <SparkIcon size={15} className="text-primary" />
-        <span className="tnum text-label font-medium">{xp.toLocaleString()}</span>
-        {!compact && <span className="text-micro text-fg-subtle">XP</span>}
+      <div
+        className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline transition-transform duration-200 hover:-translate-y-0.5"
+        title={`${hearts} of 5 hearts`}
+      >
+        <HeartIcon size={15} filled className={hearts > 0 ? 'text-danger' : 'text-fg-subtle'} />
+        <PopNumber value={hearts} />
+        {!compact && <span className="text-micro text-fg-subtle">hearts</span>}
       </div>
+      {!compact && (
+        <div className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline transition-transform duration-200 hover:-translate-y-0.5">
+          <SparkIcon size={15} className="text-primary" />
+          <PopNumber value={xp} />
+          <span className="text-micro text-fg-subtle">XP</span>
+        </div>
+      )}
       <button
         onClick={onShopOpen}
-        className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 hairline cursor-pointer hover:border-line-strong hover:bg-elevated/80 transition-colors text-left"
+        className="flex items-center gap-1.5 rounded-pill bg-elevated px-3 py-1.5 text-left hairline transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:bg-elevated/80 cursor-pointer"
       >
-        <span>💎</span>
-        <span className="tnum text-label font-medium">{gems}</span>
+        <GemIcon size={15} className="text-info" />
+        <PopNumber value={gems} />
         {!compact && <span className="text-micro text-fg-subtle">Gems</span>}
       </button>
     </div>
@@ -312,7 +340,7 @@ function ThemeToggle({
       aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
       className={cn(
         'flex min-h-[44px] items-center gap-2 rounded-pill px-3 text-label',
-        'text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer',
+        'cursor-pointer text-fg-muted transition-[background-color,color,transform] hover:-translate-y-0.5 hover:bg-elevated hover:text-fg',
         compact ? 'min-w-[44px] justify-center' : 'hairline justify-center',
         className
       )}
@@ -338,7 +366,7 @@ function SettingsToggle({
       aria-label="Open settings"
       className={cn(
         'flex min-h-[44px] items-center gap-2 rounded-pill px-3 text-label',
-        'text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer',
+        'cursor-pointer text-fg-muted transition-[background-color,color,transform] hover:-translate-y-0.5 hover:bg-elevated hover:text-fg',
         compact ? 'min-w-[44px] justify-center' : 'hairline justify-center',
         className
       )}
@@ -376,5 +404,21 @@ function LanguageSelector({
         ))}
       </select>
     </div>
+  );
+}
+
+/** A counter that does a little bounce whenever its value changes. */
+function PopNumber({ value }: { value: number }) {
+  const reduced = useReducedMotion();
+  return (
+    <motion.span
+      key={value}
+      className="tnum inline-block text-label font-medium"
+      initial={reduced ? false : { scale: 1.6, y: -4 }}
+      animate={{ scale: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 600, damping: 14 }}
+    >
+      {value.toLocaleString()}
+    </motion.span>
   );
 }

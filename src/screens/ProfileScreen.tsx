@@ -1,7 +1,8 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RewardClaim } from '../components/RewardClaim';
+import { CastGallery } from '../components/cast/CastGallery';
 import { LanguageCollection } from '../components/LanguageCollection';
 import { TowerScene } from '../components/TowerScene';
 import { Badge } from '../components/ui/Badge';
@@ -12,6 +13,7 @@ import {
   CheckIcon,
   FlameIcon,
   GameIcon,
+  GemIcon,
   GraphIcon,
   SparkIcon,
   TownIcon,
@@ -25,11 +27,12 @@ import {
   RECERTIFY_AFTER_DAYS,
   computeSkyline,
   computeTower,
+  floorBand,
   pendingRewards,
   rankFor,
 } from '../engine/tower';
 import { cn } from '../lib/cn';
-import { useCefr, useStore } from '../store';
+import { useCefr, useLiveStreak, useStore } from '../store';
 
 const KINDS: Array<{ key: SkillKind; label: string }> = [
   { key: 'vocab', label: 'Vocabulary' },
@@ -39,16 +42,29 @@ const KINDS: Array<{ key: SkillKind; label: string }> = [
   { key: 'speaking', label: 'Speaking' },
 ];
 
+const PROFILE_TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'crew', label: 'Crew' },
+  { id: 'tower', label: 'Tower' },
+  { id: 'languages', label: 'Languages' },
+] as const;
+type ProfileTab = (typeof PROFILE_TABS)[number]['id'];
+
 /** Account level: one every 200 XP, matching the level-up fanfare in the store. */
 const XP_PER_LEVEL = 200;
 
 export function ProfileScreen() {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const tab: ProfileTab = PROFILE_TABS.some((t) => t.id === tabParam) ? (tabParam as ProfileTab) : 'overview';
+  const setTab = (next: ProfileTab) =>
+    setParams(next === 'overview' ? {} : { tab: next }, { replace: true });
 
   const skills = useStore((s) => s.skills);
   const profile = useStore((s) => s.profile);
-  const streak = useStore((s) => s.streak);
+  const streak = useLiveStreak();
   const xp = useStore((s) => s.xp);
   const gems = useStore((s) => s.gems);
   const achievements = useStore((s) => s.achievements);
@@ -71,6 +87,16 @@ export function ProfileScreen() {
   const level = Math.floor(xp / XP_PER_LEVEL) + 1;
   const intoLevel = xp % XP_PER_LEVEL;
   const rank = rankFor(current.built, current.height);
+  const nextFloor = current.floors.find((floor) => !floor.complete);
+  const topBand = current.floors.length
+    ? floorBand(current.floors[current.floors.length - 1])
+    : 'A1';
+  const nextMilestone = current.floors.find(
+    (floor) => floor.level > current.built && floor.isMilestone,
+  )?.level ?? current.height;
+  const milestoneProgress = current.toppedOut
+    ? 1
+    : Math.min(1, current.built / Math.max(nextMilestone, 1));
 
   const totalFloors = skyline.reduce((sum, t) => sum + t.built, 0);
   const retestDue = skyline.reduce((sum, t) => sum + t.retestDue, 0);
@@ -133,7 +159,8 @@ export function ProfileScreen() {
       {/* ── Player banner ── */}
       <motion.div variants={reduced ? staticVariants : riseIn}>
         <Card className="relative overflow-hidden bg-gradient-to-br from-primary/16 via-transparent to-transparent">
-          <div className="flex flex-wrap items-center gap-6">
+          {/* Phones: avatar and streak share the top row, details go full width below. */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-5">
             {/* Avatar + level ring */}
             <div className="relative shrink-0">
               <div
@@ -150,7 +177,7 @@ export function ProfileScreen() {
               </span>
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div className="order-3 min-w-0 basis-full sm:order-none sm:basis-0 sm:flex-1">
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <Badge tone="primary" icon={<SparkIcon size={13} />}>
                   {rank}
@@ -158,6 +185,11 @@ export function ProfileScreen() {
                 <Badge tone="info" icon={<GraphIcon size={13} />}>
                   {cefr.level} · live estimate
                 </Badge>
+                {profile.entryLevel && (
+                  <Badge tone={profile.placementStatus === 'passed' ? 'mastery' : 'warn'}>
+                    {profile.placementStatus === 'passed' ? `${profile.entryLevel} entry verified` : `Started at ${profile.entryLevel}`}
+                  </Badge>
+                )}
                 {current.toppedOut && <Badge tone="mastery">Topped out</Badge>}
                 {retestDue > 0 && <Badge tone="warn">{retestDue} floors need re-testing</Badge>}
               </div>
@@ -198,7 +230,7 @@ export function ProfileScreen() {
             </div>
 
             {/* Streak */}
-            <div className="flex shrink-0 flex-col items-center gap-1 rounded-panel bg-elevated px-5 py-4 hairline">
+            <div className="ml-auto flex shrink-0 flex-col items-center gap-1 rounded-panel bg-elevated px-5 py-4 hairline sm:ml-0">
               <FlameIcon size={26} className={streak > 0 ? 'text-warn' : 'text-fg-subtle'} />
               <span className="tnum font-display text-headline leading-none">{streak}</span>
               <span className="text-micro text-fg-subtle">day streak</span>
@@ -208,21 +240,67 @@ export function ProfileScreen() {
       </motion.div>
 
       {/* ── Stat tiles ── */}
-      <motion.div
-        variants={reduced ? staticVariants : riseIn}
-        className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
-      >
-        <Stat icon={<SparkIcon size={16} className="text-primary" />} label="Total XP" value={xp.toLocaleString()} />
-        <Stat icon={<CheckIcon size={16} className="text-mastery" />} label="Accuracy" value={`${Math.round(accuracy * 100)}%`} hint={`${totalAttempts} attempts`} />
-        <Stat icon={<BuildingIcon size={16} className="text-mastery" />} label="Floors built" value={`${totalFloors}`} />
-        <Stat icon={<TownIcon size={16} className="text-info" />} label="Languages" value={`${skyline.length}`} />
-        <Stat icon={<CheckIcon size={16} className="text-warn" />} label="Gems" value={gems.toLocaleString()} />
+      <motion.div variants={reduced ? staticVariants : riseIn}>
+        <Card padded={false} className="grid grid-cols-3 divide-line sm:grid-cols-5 sm:divide-x">
+          <Stat icon={<SparkIcon size={15} className="text-primary" />} label="Total XP" value={xp.toLocaleString()} />
+          <Stat icon={<CheckIcon size={15} className="text-mastery" />} label="Accuracy" value={`${Math.round(accuracy * 100)}%`} hint={`${totalAttempts} attempts`} />
+          <Stat icon={<BuildingIcon size={15} className="text-mastery" />} label="Floors" value={`${totalFloors}`} />
+          <Stat icon={<TownIcon size={15} className="text-info" />} label="Languages" value={`${skyline.length}`} />
+          <Stat icon={<GemIcon size={15} className="text-info" />} label="Gems" value={gems.toLocaleString()} />
+        </Card>
       </motion.div>
 
-      {/* ── Fluency & mastery — absorbed from the old Progress screen ── */}
-      <motion.div variants={reduced ? staticVariants : riseIn} className="grid gap-5 lg:grid-cols-2">
+      {/* ── Sections as tabs, so the profile stays one screen tall ── */}
+      <motion.div variants={reduced ? staticVariants : riseIn}>
+        <div
+          role="tablist"
+          aria-label="Profile sections"
+          className="flex gap-1 overflow-x-auto rounded-pill bg-surface p-1 hairline [scrollbar-width:none]"
+        >
+          {PROFILE_TABS.map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(t.id)}
+                className={cn(
+                  'relative flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 py-2 text-label font-semibold transition-colors',
+                  active ? 'text-on-primary' : 'text-fg-muted hover:text-fg',
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="profile-tab"
+                    className="absolute inset-0 rounded-pill bg-primary shadow-e1"
+                    transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className="relative">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          role="tabpanel"
+          initial={reduced ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? undefined : { opacity: 0, y: -6 }}
+          transition={{ duration: reduced ? 0 : 0.22 }}
+          className="flex flex-col gap-5"
+        >
+          {tab === 'overview' && (
+            <>
+      <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader title="Skill radar" subtitle="Mean mastery across each kind of skill." />
+          <div className="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
           {byKind.length >= 3 ? (
             <Radar data={byKind} />
           ) : (
@@ -231,7 +309,7 @@ export function ProfileScreen() {
             </p>
           )}
           {/* Table alternative — a chart alone is not screen-reader friendly. */}
-          <table className="mt-4 w-full text-label">
+          <table className="w-full text-label">
             <caption className="sr-only">Mastery by skill kind</caption>
             <tbody>
               {byKind.map((k) => (
@@ -244,6 +322,7 @@ export function ProfileScreen() {
               ))}
             </tbody>
           </table>
+          </div>
         </Card>
 
         <Card>
@@ -277,20 +356,122 @@ export function ProfileScreen() {
               : `Keep going — the next band unlocks once you hold ${cefr.level} steadily.`}
           </p>
         </Card>
-      </motion.div>
-
-      {/* ── Current tower ── */}
-      <motion.div variants={reduced ? staticVariants : riseIn}>
-        <Card padded={false} className="overflow-hidden">
-          <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-0">
-            <div>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="flex">
+        <Card className="flex w-full flex-col">
+          <CardHeader title="Last 14 days" subtitle="Attempts per day, correct portion highlighted." />
+          <div className="relative flex min-h-[110px] flex-1 items-end gap-1.5">
+            {activity.every((d) => d.count === 0) && (
+              <p className="absolute inset-x-0 top-6 text-center text-label text-fg-muted">
+                No practice yet. Your first session lights up a bar here.
+              </p>
+            )}
+            {activity.map((d, i) => {
+              const totalPct = maxDay ? (d.count / maxDay) * 100 : 0;
+              const correctPct = d.count ? (d.correct / d.count) * 100 : 0;
+              return (
+                <div key={i} className="flex h-full flex-1 flex-col items-center gap-1.5">
+                  <div className="flex w-full flex-1 items-end">
+                    <div
+                      className="relative w-full overflow-hidden rounded-t-md bg-elevated"
+                      style={{ height: `${totalPct}%` }}
+                      title={`${d.count} attempts, ${d.correct} correct`}
+                    >
+                      <div
+                        className="absolute inset-x-0 bottom-0 rounded-t-md bg-primary"
+                        style={{ height: `${correctPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="text-micro text-fg-subtle">{d.day}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+      <div>
+        <Card>
+          <CardHeader
+            title="Achievements"
+            subtitle={`${unlocked} of ${achievements.length} unlocked`}
+          />
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            {achievements.map((a) => (
+              <li
+                key={a.id}
+                className={cn(
+                  'flex items-center gap-3 rounded-card px-3.5 py-3',
+                  a.unlocked
+                    ? 'border border-mastery/40 bg-mastery/8'
+                    : 'bg-elevated hairline opacity-70',
+                )}
+              >
+                <span
+                  className={cn(
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-full',
+                    a.unlocked ? 'bg-mastery/20 text-mastery' : 'bg-bg text-fg-subtle',
+                  )}
+                >
+                  {a.unlocked ? <CheckIcon size={17} /> : <SparkIcon size={16} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-label font-medium">{a.title}</p>
+                  <p className="text-micro text-fg-subtle">{a.desc}</p>
+                  {!a.unlocked && (
+                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-bg">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.min(100, (a.current / a.target) * 100)}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <span className="tnum shrink-0 text-micro text-fg-subtle">
+                  {Math.min(a.current, a.target)}/{a.target}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+      </div>
+            </>
+          )}
+          {tab === 'crew' && (
+      <div>
+        <CastGallery />
+      </div>
+          )}
+          {tab === 'tower' && (
+            <>
+      <div>
+        <Card padded={false} className="relative overflow-hidden lg:grid lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr]">
+          {!reduced && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-primary"
+              animate={{ opacity: [0.25, 0.9, 0.25] }}
+              transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          )}
+          <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-0 lg:col-start-2 lg:row-start-1 lg:pt-7">
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <Badge tone={current.toppedOut ? 'mastery' : 'primary'} icon={<BuildingIcon size={13} />}>
+                  {current.toppedOut ? 'Summit secured' : 'Construction active'}
+                </Badge>
+                {current.anchor > 0 && <Badge tone="info">Anchor {current.anchor}</Badge>}
+                {current.retestDue > 0 && <Badge tone="warn">{current.retestDue} review{current.retestDue === 1 ? '' : 's'} due</Badge>}
+              </div>
               <h3 className="text-title">
                 Your {languageByCode(profile.targetLang).name} tower
               </h3>
               <p className="mt-1 max-w-md text-label text-fg-muted">
-                One floor per level. A milestone every {MILESTONE_EVERY} floors pays out, and a
-                certified floor must be re-tested every {RECERTIFY_AFTER_DAYS} days to stay
-                certified.
+                Six CEFR bands, four floors each: reading, listening, writing, and speaking.
+                A milestone every {MILESTONE_EVERY} floors pays out, and certified floors
+                above your anchor may return for review after {RECERTIFY_AFTER_DAYS} days.
               </p>
             </div>
             <ProgressRing
@@ -302,17 +483,60 @@ export function ProfileScreen() {
             />
           </div>
 
-          <div className="grid place-items-center px-4 pb-4 pt-2">
-            <div className="w-full max-w-[320px]">
+          <div className="grid place-items-center px-4 pb-4 pt-2 lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:border-r lg:border-line lg:py-4">
+            <div className="w-full max-w-[300px] lg:max-w-[250px]">
               <TowerScene tower={current} />
             </div>
           </div>
-        </Card>
-      </motion.div>
 
-      {/* ── Re-test ── */}
+          <div className="grid grid-cols-3 gap-2 px-5 pb-4 lg:col-start-2 lg:self-start lg:pt-4">
+            <TowerMetric label="Certified" value={`${current.built}/${current.height}`} />
+            <TowerMetric label="Mastery" value={`${Math.round(current.overall * 100)}%`} />
+            <TowerMetric
+              label="Next gate"
+              value={current.toppedOut ? topBand : `${nextFloor?.level ?? current.height}`}
+            />
+          </div>
+
+          <div className="px-5 pb-4 lg:col-start-2">
+            <div className="flex items-center justify-between gap-3 text-micro">
+              <span className="font-medium text-fg">Next milestone</span>
+              <span className="tnum text-fg-muted">{current.toppedOut ? 'All floors certified' : `Floor ${nextMilestone}`}</span>
+            </div>
+            <div
+              className="mt-2 h-1.5 overflow-hidden rounded-full bg-elevated"
+              role="progressbar"
+              aria-label="Progress to next tower milestone"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(milestoneProgress * 100)}
+            >
+              <motion.div
+                className={cn('h-full rounded-full', current.toppedOut ? 'bg-mastery' : 'bg-primary')}
+                initial={reduced ? false : { width: 0 }}
+                animate={{ width: `${Math.max(2, milestoneProgress * 100)}%` }}
+                transition={{ duration: reduced ? 0 : 0.8, ease: 'easeOut' }}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 border-t border-line px-5 py-4 lg:col-start-2 lg:self-start lg:border-t-0 lg:pb-7">
+            <Button size="sm" onClick={() => navigate('/app/build')} icon={<BuildingIcon size={15} />}>
+              Open full tower
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate('/app/play')}
+              icon={<GameIcon size={15} />}
+            >
+              {current.toppedOut ? 'Keep it sharp' : 'Raise next floor'}
+            </Button>
+          </div>
+        </Card>
+      </div>
       {retestDue > 0 && (
-        <motion.div variants={reduced ? staticVariants : riseIn}>
+        <div>
           <Card className="border-warn/30">
             <div className="flex items-start gap-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warn/15 text-warn">
@@ -339,11 +563,12 @@ export function ProfileScreen() {
               </div>
             </div>
           </Card>
-        </motion.div>
+        </div>
       )}
-
-      {/* ── Collection ── */}
-      <motion.div variants={reduced ? staticVariants : riseIn}>
+            </>
+          )}
+          {tab === 'languages' && (
+      <div>
         <Card>
           <LanguageCollection
             skills={skills}
@@ -352,84 +577,10 @@ export function ProfileScreen() {
             onSelect={visit}
           />
         </Card>
-      </motion.div>
-
-      {/* ── Activity ── */}
-      <motion.div variants={reduced ? staticVariants : riseIn}>
-        <Card>
-          <CardHeader title="Last 14 days" subtitle="Attempts per day, correct portion highlighted." />
-          <div className="flex items-end gap-1.5" style={{ height: 110 }}>
-            {activity.map((d, i) => {
-              const totalPct = maxDay ? (d.count / maxDay) * 100 : 0;
-              const correctPct = d.count ? (d.correct / d.count) * 100 : 0;
-              return (
-                <div key={i} className="flex h-full flex-1 flex-col items-center gap-1.5">
-                  <div className="flex w-full flex-1 items-end">
-                    <div
-                      className="relative w-full overflow-hidden rounded-t-md bg-elevated"
-                      style={{ height: `${totalPct}%` }}
-                      title={`${d.count} attempts, ${d.correct} correct`}
-                    >
-                      <div
-                        className="absolute inset-x-0 bottom-0 rounded-t-md bg-primary"
-                        style={{ height: `${correctPct}%` }}
-                      />
-                    </div>
-                  </div>
-                  <span className="text-micro text-fg-subtle">{d.day}</span>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* ── Achievements ── */}
-      <motion.div variants={reduced ? staticVariants : riseIn}>
-        <Card>
-          <CardHeader
-            title="Achievements"
-            subtitle={`${unlocked} of ${achievements.length} unlocked`}
-          />
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {achievements.map((a) => (
-              <li
-                key={a.id}
-                className={cn(
-                  'flex items-center gap-3 rounded-card px-3.5 py-3',
-                  a.unlocked
-                    ? 'border border-mastery/40 bg-mastery/8'
-                    : 'bg-elevated hairline opacity-70',
-                )}
-              >
-                <span
-                  className={cn(
-                    'grid h-9 w-9 shrink-0 place-items-center rounded-full',
-                    a.unlocked ? 'bg-mastery/20 text-mastery' : 'bg-bg text-fg-subtle',
-                  )}
-                >
-                  {a.unlocked ? <CheckIcon size={17} /> : <SparkIcon size={16} />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-label font-medium">{a.title}</p>
-                  <p className="truncate text-micro text-fg-subtle">{a.desc}</p>
-                  {!a.unlocked && (
-                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-bg">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${Math.min(100, (a.current / a.target) * 100)}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-                <span className="tnum shrink-0 text-micro text-fg-subtle">
-                  {Math.min(a.current, a.target)}/{a.target}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </motion.div>
+      </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -446,14 +597,23 @@ function Stat({
   hint?: string;
 }) {
   return (
-    <Card>
+    <div className="min-w-0 px-4 py-3.5 sm:px-5 sm:py-4">
       <div className="flex items-center gap-1.5">
         {icon}
-        <p className="text-micro text-fg-subtle">{label}</p>
+        <p className="truncate text-micro text-fg-subtle">{label}</p>
       </div>
-      <p className="tnum mt-1.5 font-display text-headline">{value}</p>
-      {hint && <p className="mt-0.5 text-micro text-fg-muted">{hint}</p>}
-    </Card>
+      <p className="tnum mt-1 font-display text-title font-semibold">{value}</p>
+      {hint && <p className="truncate text-micro text-fg-muted">{hint}</p>}
+    </div>
+  );
+}
+
+function TowerMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-card bg-elevated px-3 py-2.5 text-center hairline">
+      <p className="tnum font-display text-body font-semibold text-fg">{value}</p>
+      <p className="mt-0.5 text-micro text-fg-subtle">{label}</p>
+    </div>
   );
 }
 
@@ -477,7 +637,7 @@ function Radar({ data }: { data: Array<{ label: string; value: number }> }) {
 
   return (
     <div className="grid place-items-center">
-      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
+      <svg viewBox={`-34 0 ${size + 68} ${size}`} className="h-auto w-full max-w-[320px]" aria-hidden="true">
         {[0.25, 0.5, 0.75, 1].map((ring) => (
           <polygon
             key={ring}
@@ -518,7 +678,7 @@ function Radar({ data }: { data: Array<{ label: string; value: number }> }) {
               textAnchor="middle"
               dominantBaseline="middle"
               className="fill-current text-fg-muted"
-              style={{ fontSize: 10.5 }}
+              style={{ fontSize: 13, fontWeight: 500 }}
             >
               {d.label}
             </text>

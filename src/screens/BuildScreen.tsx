@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RewardClaim } from '../components/RewardClaim';
 import { TowerScene } from '../components/TowerScene';
@@ -13,14 +13,12 @@ import { getSkill, languageByCode } from '../engine/content';
 import {
   FLOOR_COMPLETE_AT,
   MILESTONE_EVERY,
-  RECERTIFY_AFTER_DAYS,
   computeTower,
   pendingRewards,
   rankFor,
   type Floor,
 } from '../engine/tower';
 import { cn } from '../lib/cn';
-import { clipsForLang, type Clip } from '../lib/portfolio';
 import { useStore } from '../store';
 
 /**
@@ -57,31 +55,14 @@ export function BuildScreen() {
     () => tower.floors.find((f) => !f.complete),
     [tower.floors],
   );
+  const activeProgress = tower.toppedOut
+    ? 1
+    : currentFloor?.progress ?? (tower.height ? tower.built / tower.height : 0);
 
   const retests = tower.floors.filter((f) => f.needsRetest);
 
   const floorRefs = useRef(new Map<number, HTMLLIElement>());
   const [flashed, setFlashed] = useState<number | null>(null);
-
-  /*
-    Fluency Portfolio. Object URLs are minted once per clip set and revoked on
-    replacement — minting them per render leaks a URL every time the list
-    re-renders, and the blobs stay alive for the whole session.
-  */
-  const [clips, setClips] = useState<Map<number, Clip & { url: string }>>(new Map());
-  useEffect(() => {
-    let stale = false;
-    let minted: string[] = [];
-    void clipsForLang(targetLang).then((rows) => {
-      if (stale) return;
-      minted = rows.map((c) => URL.createObjectURL(c.blob));
-      setClips(new Map(rows.map((c, i) => [c.level, { ...c, url: minted[i] }])));
-    });
-    return () => {
-      stale = true;
-      minted.forEach(URL.revokeObjectURL);
-    };
-  }, [targetLang, passedTests]);
 
   const handleFloorClick = (level: number) => {
     floorRefs.current.get(level)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
@@ -120,9 +101,9 @@ export function BuildScreen() {
               <h2 className="text-title">Your {lang.name} tower</h2>
               <p className="mt-1 max-w-md text-label text-fg-muted">
                 Floor <span className="tnum">{tower.built}</span> of{' '}
-                <span className="tnum">{tower.height}</span>. Every {MILESTONE_EVERY}th floor is a
-                spoken Gatekeeper and a permanent anchor — you never fall below it. Floors above
-                the anchor lapse after {RECERTIFY_AFTER_DAYS} days.
+                <span className="tnum">{tower.height}</span>. Each CEFR band has four floors:
+                reading, listening, writing, and speaking. Every {MILESTONE_EVERY}th floor closes
+                a band and becomes a permanent anchor.
               </p>
             </div>
             <ProgressRing
@@ -139,6 +120,51 @@ export function BuildScreen() {
               <TowerScene tower={tower} onFloorClick={handleFloorClick} />
             </div>
           </div>
+          <div className="px-5 pb-4">
+            <div className="rounded-card bg-elevated/75 p-3 hairline">
+              <div className="flex items-center gap-3">
+                <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+                  <SparkIcon size={15} />
+                  {!reduced && !tower.toppedOut && (
+                    <motion.span
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg border border-primary/35"
+                      animate={{ opacity: [0.2, 0.8, 0.2], scale: [0.9, 1.12, 0.9] }}
+                      transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                    />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-label font-medium">
+                      {tower.toppedOut ? 'Tower complete' : `Floor ${currentFloor?.level ?? tower.height} in progress`}
+                    </p>
+                    <span className="tnum text-micro font-semibold text-primary">
+                      {Math.round(activeProgress * 100)}%
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-micro text-fg-subtle">
+                    {tower.toppedOut ? 'Every floor is certified.' : 'Your next practice raises the tower.'}
+                  </p>
+                  <div
+                    className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg"
+                    role="progressbar"
+                    aria-label="Current floor progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(activeProgress * 100)}
+                  >
+                    <motion.div
+                      className={cn('h-full rounded-full', tower.toppedOut ? 'bg-mastery' : 'bg-primary')}
+                      initial={reduced ? false : { width: 0 }}
+                      animate={{ width: `${Math.max(activeProgress * 100, 1)}%` }}
+                      transition={{ duration: reduced ? 0 : 0.8, ease: 'easeOut' }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
           <p className="px-5 pb-4 text-center text-micro text-fg-subtle">
             Tap a floor to jump to it in the list.
           </p>
@@ -152,8 +178,8 @@ export function BuildScreen() {
           <motion.div variants={reduced ? staticVariants : riseIn}>
             <Card>
               <CardHeader
-                title={`Floor ${currentFloor.level}`}
-                subtitle={`Certified at ${Math.round(FLOOR_COMPLETE_AT * 100)}% mastery of this floor's skills.`}
+                title={currentFloor.title}
+                subtitle={`Floor ${currentFloor.level} · certified at ${Math.round(FLOOR_COMPLETE_AT * 100)}% mastery of this floor's skills.`}
                 action={
                   <ProgressRing
                     value={currentFloor.progress}
@@ -205,12 +231,14 @@ export function BuildScreen() {
               {tower.floors.map((floor) => {
                 const isCurrent = floor.level === tower.built + 1;
                 return (
-                  <li
+                  <motion.li
                     key={floor.level}
                     ref={(el) => {
                       if (el) floorRefs.current.set(floor.level, el);
                       else floorRefs.current.delete(floor.level);
                     }}
+                    layout={!reduced}
+                    whileHover={reduced ? undefined : { x: 3 }}
                     className={cn(
                       'flex items-center gap-3 rounded-card px-3.5 py-2.5 transition-all duration-300',
                       flashed === floor.level && 'ring-2 ring-primary/60',
@@ -238,7 +266,7 @@ export function BuildScreen() {
 
                     <div className="min-w-0 flex-1">
                       <p className="text-label font-medium">
-                        Floor {floor.level}
+                        Floor {floor.level} · {floor.title}
                         {floor.isMilestone && (
                           <span className="ml-2 text-micro font-normal text-danger">
                             gatekeeper
@@ -249,23 +277,20 @@ export function BuildScreen() {
                         )}
                       </p>
                       <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-bg">
-                        <div
+                        <motion.div
                           className={cn(
                             'h-full rounded-full',
                             floor.complete ? 'bg-mastery' : 'bg-primary',
                           )}
-                          style={{ width: `${Math.max(floor.progress * 100, 1)}%` }}
+                          initial={reduced ? false : { width: 0 }}
+                          animate={{ width: `${Math.max(floor.progress * 100, 1)}%` }}
+                          transition={{
+                            duration: reduced ? 0 : 0.65,
+                            delay: reduced ? 0 : Math.min(floor.level * 0.035, 0.24),
+                            ease: 'easeOut',
+                          }}
                         />
                       </div>
-                      {/* Your own voice, pinned to the floor you cleared it on. */}
-                      {clips.get(floor.level) && (
-                        <audio
-                          controls
-                          preload="none"
-                          src={clips.get(floor.level)!.url}
-                          className="mt-2 h-8 w-full max-w-[260px]"
-                        />
-                      )}
                     </div>
 
                     {floor.needsRetest ? (
@@ -279,7 +304,7 @@ export function BuildScreen() {
                         {Math.round(floor.progress * 100)}%
                       </span>
                     )}
-                  </li>
+                  </motion.li>
                 );
               })}
             </ul>

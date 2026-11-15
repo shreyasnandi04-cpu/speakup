@@ -1,127 +1,87 @@
-// Web Audio API Sound Synthesizer for SpeakUp
-// Synthesizes futuristic, electronic audio feedback without requiring assets.
+/**
+ * Short synthesized UI sounds (Web Audio, no files): dings, bonks, fanfares.
+ *
+ * On by default, Duolingo-style; one switch in Settings turns them off. The
+ * choice is a per-device convenience kept in localStorage.
+ */
 
-let audioCtx: AudioContext | null = null;
-let enabled = true;
+const KEY = 'speakup.sfx';
 
-export function setSoundEnabled(value: boolean) {
-  enabled = value;
-}
-
-function getAudioContext(): AudioContext | null {
-  if (!enabled) return null;
-  if (typeof window === 'undefined') return null;
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-  }
-  if (audioCtx.state === 'suspended') {
-    void audioCtx.resume();
-  }
-  return audioCtx;
-}
-
-export function playSuccess() {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = 'sine';
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  // Play a futuristic, bright ascending arpeggio
-  osc.frequency.setValueAtTime(523.25, now); // C5
-  osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
-  osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
-  osc.frequency.setValueAtTime(1046.50, now + 0.24); // C6
-
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(0.15, now + 0.04);
-  gain.gain.setValueAtTime(0.15, now + 0.3);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-
-  osc.start(now);
-  osc.stop(now + 0.45);
-}
-
-export function playFailure() {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = 'triangle';
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  // Play a low, descending buzzer-like sweep
-  osc.frequency.setValueAtTime(220, now); // A3
-  osc.frequency.linearRampToValueAtTime(110, now + 0.35); // A2
-
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(0.2, now + 0.05);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-
-  osc.start(now);
-  osc.stop(now + 0.4);
-}
-
-export function playLevelUp() {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  const now = ctx.currentTime;
-
-  // Synthesize three harmonized voices for a sci-fi level up fanfare
-  const playVoice = (freq: number, delay: number, dur: number) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.frequency.setValueAtTime(freq, now + delay);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.5, now + delay + dur);
-
-    gain.gain.setValueAtTime(0, now + delay);
-    gain.gain.linearRampToValueAtTime(0.1, now + delay + 0.05);
-    gain.gain.setValueAtTime(0.1, now + delay + dur - 0.1);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
-
-    osc.start(now + delay);
-    osc.stop(now + delay + dur);
+let userHasInteracted = false;
+if (typeof window !== 'undefined') {
+  const mark = () => {
+    userHasInteracted = true;
   };
-
-  playVoice(261.63, 0, 0.6); // C4
-  playVoice(329.63, 0.1, 0.6); // E4
-  playVoice(392.00, 0.2, 0.6); // G4
-  playVoice(523.25, 0.3, 0.8); // C5
-  playVoice(1046.50, 0.45, 0.85); // C6
+  window.addEventListener('pointerdown', mark, { once: true, capture: true });
+  window.addEventListener('keydown', mark, { once: true, capture: true });
+}
+let enabled = true;
+try {
+  enabled = localStorage.getItem(KEY) !== '0';
+} catch {
+  /* storage unavailable: stay silent */
 }
 
-export function playClick() {
-  const ctx = getAudioContext();
-  if (!ctx) return;
+let ctx: AudioContext | null = null;
+function ac(): AudioContext | null {
+  // Never create audio before the user has interacted (browser autoplay rules).
+  if (!enabled || !userHasInteracted) return null;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
 
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+function tone(freq: number, start: number, len: number, type: OscillatorType = 'sine', gain = 0.08) {
+  const c = ac();
+  if (!c) return;
+  const t0 = c.currentTime + start;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+  osc.connect(g).connect(c.destination);
+  osc.start(t0);
+  osc.stop(t0 + len + 0.02);
+}
 
-  osc.type = 'sine';
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+export function soundEnabled(): boolean {
+  return enabled;
+}
 
-  osc.frequency.setValueAtTime(800, now);
-  osc.frequency.exponentialRampToValueAtTime(1200, now + 0.05);
+export function setSoundEnabled(value: boolean): void {
+  enabled = value;
+  try {
+    localStorage.setItem(KEY, value ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+  if (value) playClick();
+}
 
-  gain.gain.setValueAtTime(0.08, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+/** Bright two-note "ding". */
+export function playSuccess(): void {
+  tone(880, 0, 0.12, 'triangle');
+  tone(1318.5, 0.08, 0.22, 'triangle');
+}
 
-  osc.start(now);
-  osc.stop(now + 0.06);
+/** Low soft "bonk". */
+export function playFailure(): void {
+  tone(220, 0, 0.18, 'square', 0.04);
+  tone(165, 0.1, 0.24, 'square', 0.035);
+}
+
+/** Rising arpeggio for streaks, goals and level-ups. */
+export function playLevelUp(): void {
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.28, 'triangle', 0.07));
+}
+
+export function playClick(): void {
+  tone(1200, 0, 0.05, 'sine', 0.04);
 }

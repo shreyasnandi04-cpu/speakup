@@ -6,8 +6,8 @@
 
 /*
   SpeakUp design tokens.
-  Dark is the product default (see art direction); light is a full peer theme,
-  not an inversion — surfaces re-tone rather than flip.
+  Light is the product default; dark is a full peer theme, not an inversion —
+  surfaces re-tone rather than flip.
 */
 @layer base {
   :root {
@@ -29,6 +29,7 @@
     /* Aged gold. 7.6:1 on --elevated. */
     --primary: 233 166 60;
     --primary-hover: 245 182 82;
+    --primary-sheen: 255 238 205;
     --on-primary: 43 26 8;
 
     /* Moss rather than emerald — a cold green fights the wood. */
@@ -53,6 +54,10 @@
     --glass-rim-alpha: 0.11;
     --glass-sheen: 0.08;
     --glass-shadow: 0 8px 32px -10px rgb(18 8 2 / 0.62);
+
+    /* Pixel-village colors stay distinct from the glass surfaces. */
+    --world-house: 59 40 25;
+    --world-house-trim: 105 73 43;
   }
 
   :root[data-theme='light'] {
@@ -73,6 +78,7 @@
        rather than brown, and the lightest that clears AA. */
     --primary: 184 92 26;
     --primary-hover: 158 78 14;
+    --primary-sheen: 255 226 168;
     --on-primary: 255 255 255;
 
     --mastery: 46 125 50;
@@ -81,7 +87,7 @@
     --info: 34 112 107;
 
     /* Light glass sits on a near-white page, so it needs a higher fill alpha
-       and a real border — a 0.58 white panel on a #F7F8FB page is invisible. */
+       and a real border — a 0.58 white panel on cool white is invisible. */
     --glass-fill: 255 251 244;
     --glass-alpha: 0.74;
     --glass-blur: 20px;
@@ -91,6 +97,10 @@
     --glass-sheen: 0.9;
     /* Brown-tinted shadow — a grey shadow on cream looks dirty. */
     --glass-shadow: 0 8px 32px -12px rgb(92 60 28 / 0.2);
+
+    /* Warm clay and wood keep village silhouettes visible on parchment. */
+    --world-house: 224 194 153;
+    --world-house-trim: 145 88 40;
   }
 
   * {
@@ -157,6 +167,27 @@
       linear-gradient(180deg, transparent, rgb(var(--bg)));
   }
 
+  /* The village is atmosphere: softened and low-contrast so glass stays primary. */
+  .pixel-world-backdrop {
+    opacity: 0.24;
+    filter: saturate(0.78) blur(0.35px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 86%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 86%, transparent 100%);
+  }
+
+  :root[data-theme='light'] .pixel-world-backdrop {
+    opacity: 0.52;
+    filter: saturate(0.86) contrast(1.04) blur(0.25px);
+  }
+
+  .pixel-world-houses {
+    opacity: 0.72;
+  }
+
+  :root[data-theme='light'] .pixel-world-houses {
+    opacity: 0.96;
+  }
+
   .hairline {
     @apply border border-line;
   }
@@ -211,7 +242,7 @@
     background: linear-gradient(
       100deg,
       transparent 30%,
-      rgb(255 238 205 / 0.26) 50%,
+      rgb(var(--primary-sheen) / 0.26) 50%,
       transparent 70%
     );
   }
@@ -230,7 +261,7 @@
     background-image: linear-gradient(
       100deg,
       rgb(var(--primary)) 0%,
-      rgb(255 226 168) 45%,
+      rgb(var(--primary-sheen)) 45%,
       rgb(var(--primary)) 90%
     );
     background-size: 200% auto;
@@ -381,6 +412,11 @@
   }
   .glow-pulse {
     animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  /* Ping study buddy pixel art rendering */
+  .ping-avatar-glow {
+    filter: drop-shadow(0 0 12px rgb(var(--primary) / 0.45));
   }
 }
 
