@@ -32,10 +32,10 @@ type Step = 'register' | 'language' | 'goal' | 'placement' | 'result';
 type EntryChoice = CefrLevel | 'none';
 
 const GOALS = [
-  { min: 5, label: '5 min', blurb: 'Casual' },
-  { min: 15, label: '15 min', blurb: 'Steady' },
-  { min: 30, label: '30 min', blurb: 'Serious' },
-  { min: 60, label: '60 min', blurb: 'Intense' },
+  { min: 5, label: '5 min', blurb: 'Casual', lessons: '≈ 1 lesson' },
+  { min: 15, label: '15 min', blurb: 'Steady', lessons: '≈ 3 lessons' },
+  { min: 30, label: '30 min', blurb: 'Serious', lessons: '≈ 6 lessons' },
+  { min: 60, label: '60 min', blurb: 'Intense', lessons: '≈ 12 lessons' },
 ];
 
 const FIELD_CLS =
@@ -189,7 +189,11 @@ export function Onboarding() {
   const profile = useStore((s) => s.profile);
   const [step, setStep] = useState<Step>('register');
   const [lang, setLang] = useState(profile.targetLang || 'es');
-  const [entryLevel, setEntryLevel] = useState<EntryChoice>(profile.entryLevel ?? 'none');
+  const [entryLevel, setEntryLevel] = useState<EntryChoice>(
+    // The store defaults entryLevel to 'A1' for everyone, so only a verified
+    // placement counts as a prior choice; new learners start at "New".
+    profile.placementStatus === 'passed' && profile.entryLevel ? profile.entryLevel : 'none',
+  );
   const [goal, setGoal] = useState(profile.dailyGoalMin || 15);
   const [qIndex, setQIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -410,6 +414,7 @@ export function Onboarding() {
             >
               {step === 'register' && (
               <Panel
+                eyebrow="Step 1 · Student ID"
                 title={registered ? 'Student ID unlocked' : 'Create your Student ID'}
                 subtitle={
                   registered
@@ -500,50 +505,26 @@ export function Onboarding() {
 
               {step === 'language' && (
               <Panel
+                eyebrow="Step 2 · Language"
                 title="Which language are you here for?"
-                subtitle="You can add more later — prior languages actually speed the next one up."
+                subtitle="Pick the course you want to speak. You can add more later."
               >
-                <Field label="Choose a language">
-                  <select
-                    value={lang}
-                    onChange={(e) => {
-                      const nextLang = e.target.value;
-                      setLang(nextLang);
-                    }}
-                    className={cn(FIELD_CLS, 'cursor-pointer')}
-                  >
-                    {LANGUAGES.map((l) => (
-                      <option key={l.code} value={l.code}>
-                        {l.nativeName} — {l.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Your current level">
-                  <select
-                    value={entryLevel}
-                    onChange={(e) => setEntryLevel(e.target.value as EntryChoice)}
-                    className={cn(FIELD_CLS, 'cursor-pointer')}
-                  >
-                    <option value="none">I know nothing yet — start from A1</option>
-                    {availableBands.map((band) => (
-                      <option key={band} value={band}>
-                        {band} — {CEFR_LABEL[band]}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <p className="mt-3 text-micro text-fg-subtle">
+                <LanguagePicker value={lang} onChange={setLang} />
+                <p className="mb-2 mt-6 text-micro font-semibold uppercase tracking-widest text-fg-subtle">
+                  Where are you starting?
+                </p>
+                <LevelPicker value={entryLevel} bands={availableBands} onChange={setEntryLevel} />
+                <p className="mt-3 rounded-card bg-elevated/70 px-3.5 py-2.5 text-micro text-fg-muted hairline">
                   {entryLevel === 'none'
-                    ? `No placement test is required. SpeakUp will start your ${langMeta.name} course from the A1 foundation.`
-                    : `Claiming ${entryLevel} starts a strict ${entryLevel} entry exam for ${langMeta.name}. Pass it to begin there; otherwise SpeakUp starts you from A1.`}
+                    ? `No test needed. Your ${langMeta.name} course starts at the A1 foundation.`
+                    : `Claiming ${entryLevel} starts a short entry exam (12 questions, all four skills). Pass it to begin there; otherwise you start at A1.`}
                 </p>
                 <div className="mt-6 flex gap-3">
                   <Button variant="ghost" onClick={() => setStep('register')}>
                     Back
                   </Button>
                   <Button block onClick={() => setStep('goal')} icon={<ArrowRightIcon size={18} />}>
-                    Continue
+                    Continue with {langMeta.name}
                   </Button>
                 </div>
               </Panel>
@@ -551,6 +532,7 @@ export function Onboarding() {
 
               {step === 'goal' && (
               <Panel
+                eyebrow="Step 3 · Daily goal"
                 title="How much time per day?"
                 subtitle="This sets your daily mix size. Honest beats ambitious — you can change it anytime."
               >
@@ -561,7 +543,7 @@ export function Onboarding() {
                       onClick={() => setGoal(g.min)}
                       aria-pressed={goal === g.min}
                       className={cn(
-                        'flex min-h-[80px] cursor-pointer flex-col items-center justify-center gap-0.5',
+                        'flex min-h-[96px] cursor-pointer flex-col items-center justify-center gap-0.5',
                         'rounded-card transition-colors duration-200',
                         goal === g.min
                           ? 'bg-primary/12 border border-primary/40'
@@ -569,7 +551,8 @@ export function Onboarding() {
                       )}
                     >
                       <span className="tnum font-display text-lead font-semibold">{g.label}</span>
-                      <span className="text-micro text-fg-muted">{g.blurb}</span>
+                      <span className="text-micro font-medium text-fg-muted">{g.blurb}</span>
+                      <span className="text-micro text-fg-subtle">{g.lessons}</span>
                     </button>
                   ))}
                 </div>
@@ -597,19 +580,27 @@ export function Onboarding() {
 
               {step === 'placement' && question && (
               <Panel
-                title={`${entryLevel} entry exam`}
-                subtitle={`Question ${qIndex + 1} of ${questions.length} · strict reading, listening, writing, and speaking`}
+                eyebrow={`Step 4 · ${entryLevel} entry exam`}
+                title={promptFor(question)}
+                subtitle={`Question ${qIndex + 1} of ${questions.length} · no hints, every skill graded separately`}
               >
-                <ExamParts active={partFor(question.kind)} />
-                <div className="mb-5 h-1 w-full overflow-hidden rounded-full bg-elevated">
-                  <motion.div
-                    className="h-full rounded-full bg-primary"
-                    animate={{ width: `${((qIndex + (picked ? 1 : 0)) / questions.length) * 100}%` }}
-                    transition={{ duration: duration.base, ease: ease.out }}
-                  />
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elevated hairline">
+                    <motion.div
+                      className="h-full rounded-full bg-primary"
+                      initial={false}
+                      animate={{ width: `${((qIndex + (picked ? 1 : 0)) / questions.length) * 100}%` }}
+                      transition={{ duration: duration.base, ease: ease.out }}
+                    />
+                  </div>
+                  <span className="tnum text-micro font-semibold text-fg-muted">
+                    {qIndex + 1}/{questions.length}
+                  </span>
+                </div>
+                <div className="mb-4">
+                  <ExamParts active={partFor(question.kind)} />
                 </div>
 
-                <p className="mb-1 text-label text-fg-muted">{promptFor(question)}</p>
                 <div className="mb-5 flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-card bg-elevated px-4 py-5 text-center hairline">
                   {question.kind === 'listen' ? (
                     <button
@@ -629,27 +620,38 @@ export function Onboarding() {
 
                 {question.kind === 'speak' ? (
                   <div className="flex flex-col items-center gap-3">
-                    {!speechRecognitionSupported() ? (
-                      <p className="text-center text-label text-fg-muted">
-                        Speaking placement needs speech recognition. Open SpeakUp in Chrome or Edge to complete it.
-                      </p>
-                    ) : (
+                    {speechRecognitionSupported() && (
                       <>
                         <button
                           type="button"
                           onClick={() => (listening ? stopSpeakingTurn() : startSpeaking())}
+                          disabled={!!picked}
                           aria-label={listening ? 'Stop and submit speaking answer' : 'Start speaking answer'}
                           className={cn(
-                            'grid h-20 w-20 cursor-pointer place-items-center rounded-full transition-colors',
+                            'grid h-20 w-20 cursor-pointer place-items-center rounded-full transition-colors disabled:cursor-default',
                             listening ? 'bg-danger/20 text-danger border border-danger/40' : 'bg-primary/15 text-primary hairline',
                           )}
                         >
                           <MicIcon size={30} />
                         </button>
                         <p className="min-h-[1.5rem] text-center text-label text-fg-muted">
-                          {listening ? recognition.transcript || recognition.interim || 'Listening…' : picked ? `Heard: ${picked}` : 'Tap the mic and say it'}
+                          {listening ? recognition.transcript || recognition.interim || 'Listening… tap again when done' : picked ? `Heard: ${picked}` : 'Tap the mic and say it'}
                         </p>
                       </>
+                    )}
+                    {!speechRecognitionSupported() && (
+                      <p className="text-center text-label text-fg-muted">
+                        This browser can’t hear you. Chrome or Edge can, so open SpeakUp there for the speaking part.
+                      </p>
+                    )}
+                    {!picked && !listening && (
+                      <button
+                        type="button"
+                        onClick={() => submitAnswer('', false)}
+                        className="cursor-pointer text-micro font-medium text-fg-subtle underline-offset-4 hover:text-fg hover:underline"
+                      >
+                        Can’t speak right now? Skip (counts as missed)
+                      </button>
                     )}
                   </div>
                 ) : question.kind === 'produce' ? (
@@ -716,6 +718,7 @@ export function Onboarding() {
 
               {step === 'result' && (
               <Panel
+                eyebrow="Step 5 · Ready"
                 title={
                   entryLevel === 'none'
                     ? 'Start from the A1 foundation'
@@ -821,38 +824,163 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Panel({
+  eyebrow,
   title,
   subtitle,
   children,
 }: {
+  eyebrow?: string;
   title: string;
   subtitle: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="glass-modal rounded-panel p-6 sm:p-8">
-      <h2 className="text-title">{title}</h2>
+      {eyebrow && (
+        <p className="mb-2 text-micro font-semibold uppercase tracking-widest text-primary">{eyebrow}</p>
+      )}
+      <h2 className="text-title tracking-tight">{title}</h2>
       <p className="mb-6 mt-1.5 text-label text-fg-muted">{subtitle}</p>
       {children}
     </div>
   );
 }
 
+const FULL_COURSE_WORDS = 100;
+
+/** Full courses first as cards; every other language stays one dropdown away. */
+function LanguagePicker({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  const ranked = useMemo(
+    () =>
+      LANGUAGES.map((l) => ({ ...l, words: vocabForLang(l.code).length })).sort((a, b) => b.words - a.words),
+    [],
+  );
+  const featured = ranked.filter((l) => l.words >= FULL_COURSE_WORDS);
+  const others = ranked.filter((l) => l.words < FULL_COURSE_WORDS);
+  const otherSelected = others.some((l) => l.code === value);
+  return (
+    <div>
+      <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Full courses">
+        {featured.map((l) => {
+          const active = l.code === value;
+          return (
+            <button
+              key={l.code}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(l.code)}
+              className={cn(
+                'flex cursor-pointer items-center gap-3 rounded-card px-4 py-3.5 text-left transition-colors duration-200',
+                active ? 'border border-primary/50 bg-primary/10' : 'bg-surface hairline hover:border-line-strong',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-11 w-11 shrink-0 place-items-center rounded-full font-display text-label font-bold uppercase',
+                  active ? 'bg-primary text-on-primary' : 'bg-elevated text-fg-muted hairline',
+                )}
+              >
+                {l.code}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-lead font-semibold leading-tight">{l.nativeName}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro text-fg-muted">
+                  {l.name} · {l.words} words
+                  <Badge tone="mastery">Full course A1–C2</Badge>
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <label className="mt-2.5 block">
+        <span className="sr-only">Other languages</span>
+        <select
+          value={otherSelected ? value : ''}
+          onChange={(e) => e.target.value && onChange(e.target.value)}
+          className={cn(FIELD_CLS, 'cursor-pointer text-label', otherSelected && 'border-primary/50')}
+        >
+          <option value="">More languages — starter courses, ~50 words each ({others.length})</option>
+          {others.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.nativeName} — {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function LevelPicker({
+  value,
+  bands,
+  onChange,
+}: {
+  value: EntryChoice;
+  bands: CefrLevel[];
+  onChange: (v: EntryChoice) => void;
+}) {
+  const choices: { id: EntryChoice; code: string; label: string }[] = [
+    { id: 'none', code: 'New', label: 'Start from zero' },
+    ...bands.map((b) => ({ id: b as EntryChoice, code: b, label: CEFR_LABEL[b] })),
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Your current level">
+      {choices.map((c) => {
+        const active = c.id === value;
+        return (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(c.id)}
+            className={cn(
+              'flex min-h-[64px] cursor-pointer flex-col items-start justify-center rounded-card px-3 py-2 text-left transition-colors duration-200',
+              active ? 'border border-primary/50 bg-primary/10' : 'bg-surface hairline hover:border-line-strong',
+            )}
+          >
+            <span className={cn('font-display text-label font-bold', active ? 'text-primary' : 'text-fg')}>{c.code}</span>
+            <span className="text-micro leading-tight text-fg-muted">{c.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const STEPS: Step[] = ['register', 'language', 'goal', 'placement', 'result'];
+const STEP_LABEL: Record<Step, string> = {
+  register: 'Student ID',
+  language: 'Language',
+  goal: 'Goal',
+  placement: 'Check',
+  result: 'Ready',
+};
 
 function StepDots({ step }: { step: Step }) {
   const idx = STEPS.indexOf(step);
   return (
-    <ol className="mb-4 flex items-center gap-2" aria-label="Setup progress">
+    <ol className="mb-4 flex items-start gap-2" aria-label="Setup progress">
       {STEPS.map((s, i) => (
-        <li
-          key={s}
-          aria-current={i === idx ? 'step' : undefined}
-          className={cn(
-            'h-1 flex-1 rounded-full transition-colors duration-300',
-            i <= idx ? 'bg-primary' : 'bg-elevated',
-          )}
-        />
+        <li key={s} aria-current={i === idx ? 'step' : undefined} className="flex flex-1 flex-col gap-1.5">
+          <span
+            className={cn(
+              'h-1 rounded-full transition-colors duration-300',
+              i <= idx ? 'bg-primary' : 'bg-elevated',
+            )}
+          />
+          <span
+            className={cn(
+              'hidden text-micro font-medium sm:block',
+              i === idx ? 'text-fg' : i < idx ? 'text-fg-muted' : 'text-fg-subtle',
+            )}
+          >
+            {STEP_LABEL[s]}
+          </span>
+        </li>
       ))}
     </ol>
   );
