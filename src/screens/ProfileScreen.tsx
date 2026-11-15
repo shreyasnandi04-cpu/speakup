@@ -13,7 +13,6 @@ import {
   CheckIcon,
   FlameIcon,
   GameIcon,
-  GemIcon,
   GraphIcon,
   SparkIcon,
   TownIcon,
@@ -32,6 +31,7 @@ import {
   rankFor,
 } from '../engine/tower';
 import { cn } from '../lib/cn';
+import { LogoMark } from '../components/ui/Logo';
 import { useCefr, useLiveStreak, useStore } from '../store';
 
 const KINDS: Array<{ key: SkillKind; label: string }> = [
@@ -66,7 +66,6 @@ export function ProfileScreen() {
   const profile = useStore((s) => s.profile);
   const streak = useLiveStreak();
   const xp = useStore((s) => s.xp);
-  const gems = useStore((s) => s.gems);
   const achievements = useStore((s) => s.achievements);
   const attempts = useStore((s) => s.attempts);
   const claimedRewards = useStore((s) => s.claimedRewards);
@@ -101,6 +100,8 @@ export function ProfileScreen() {
   const totalFloors = skyline.reduce((sum, t) => sum + t.built, 0);
   const retestDue = skyline.reduce((sum, t) => sum + t.retestDue, 0);
   const unlocked = achievements.filter((a) => a.unlocked).length;
+  // The language you are on counts even before its first floor is built.
+  const languagesCount = new Set([...skyline.map((t) => t.lang), profile.targetLang]).size;
 
   const cefr = useCefr();
   const totalAttempts = attempts.length;
@@ -196,11 +197,6 @@ export function ProfileScreen() {
 
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                 <h2 className="text-headline">{profile.name || 'Builder'}</h2>
-                {profile.studentId && (
-                  <span className="tnum font-mono text-micro text-fg-subtle">
-                    ID {profile.studentId}
-                  </span>
-                )}
               </div>
               <p className="mt-0.5 text-label text-fg-muted">
                 Building {languageByCode(profile.targetLang).name} · floor{' '}
@@ -229,12 +225,15 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            {/* Streak */}
-            <div className="ml-auto flex shrink-0 flex-col items-center gap-1 rounded-panel bg-elevated px-5 py-4 hairline sm:ml-0">
-              <FlameIcon size={26} className={streak > 0 ? 'text-warn' : 'text-fg-subtle'} />
-              <span className="tnum font-display text-headline leading-none">{streak}</span>
-              <span className="text-micro text-fg-subtle">day streak</span>
-            </div>
+            {/* Student ID card — the identity classrooms will use */}
+            <StudentIdCard
+              name={profile.name || 'Builder'}
+              studentId={profile.studentId}
+              studentClass={profile.studentClass}
+              nativeLang={languageByCode(profile.nativeLang).name}
+              targetLang={languageByCode(profile.targetLang).name}
+              level={cefr.level}
+            />
           </div>
         </Card>
       </motion.div>
@@ -245,8 +244,8 @@ export function ProfileScreen() {
           <Stat icon={<SparkIcon size={15} className="text-primary" />} label="Total XP" value={xp.toLocaleString()} />
           <Stat icon={<CheckIcon size={15} className="text-mastery" />} label="Accuracy" value={`${Math.round(accuracy * 100)}%`} hint={`${totalAttempts} attempts`} />
           <Stat icon={<BuildingIcon size={15} className="text-mastery" />} label="Floors" value={`${totalFloors}`} />
-          <Stat icon={<TownIcon size={15} className="text-info" />} label="Languages" value={`${skyline.length}`} />
-          <Stat icon={<GemIcon size={15} className="text-info" />} label="Gems" value={gems.toLocaleString()} />
+          <Stat icon={<TownIcon size={15} className="text-info" />} label="Languages" value={`${languagesCount}`} />
+          <Stat icon={<FlameIcon size={15} className={streak > 0 ? 'text-warn' : 'text-fg-subtle'} />} label="Day streak" value={`${streak}`} />
         </Card>
       </motion.div>
 
@@ -685,6 +684,54 @@ function Radar({ data }: { data: Array<{ label: string; value: number }> }) {
           );
         })}
       </svg>
+    </div>
+  );
+}
+
+function StudentIdCard({
+  name,
+  studentId,
+  studentClass,
+  nativeLang,
+  targetLang,
+  level,
+}: {
+  name: string;
+  studentId?: string;
+  studentClass?: string;
+  nativeLang: string;
+  targetLang: string;
+  level: string;
+}) {
+  return (
+    <div
+      className="relative w-full overflow-hidden rounded-panel p-4 text-on-primary shadow-e2 sm:w-[280px] sm:shrink-0"
+      style={{ background: 'linear-gradient(135deg, rgb(var(--primary)), rgb(var(--primary-hover)) 55%, rgb(var(--warn)))' }}
+      aria-label="Student ID card"
+    >
+      <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" aria-hidden />
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-micro font-bold uppercase tracking-widest opacity-90">
+          <LogoMark size={18} /> SpeakUp
+        </span>
+        <span className="text-micro font-semibold uppercase tracking-widest opacity-80">Student</span>
+      </div>
+      <p className="mt-4 truncate font-display text-lead font-bold">{name}</p>
+      <p className="tnum font-mono text-label font-semibold tracking-wider">{studentId ?? 'SU-—'}</p>
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-micro">
+        <div className="min-w-0">
+          <dt className="opacity-75">Learning</dt>
+          <dd className="truncate font-semibold">{targetLang}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="opacity-75">Level</dt>
+          <dd className="font-semibold">{level}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="opacity-75">{studentClass ? 'Class' : 'Speaks'}</dt>
+          <dd className="truncate font-semibold">{studentClass || nativeLang}</dd>
+        </div>
+      </dl>
     </div>
   );
 }
