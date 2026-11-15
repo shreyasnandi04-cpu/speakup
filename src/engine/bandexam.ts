@@ -41,6 +41,11 @@ const BAND_CONFIG: Record<CefrLevel, { pass: number; count: number }> = {
  * own, on top of the overall mark: 70% at A1 rising to 85% at C2. A strong
  * reader can no longer carry a weak speaker through.
  */
+/** Question count and overall pass mark for a band's exam. */
+export function bandExamConfig(band: CefrLevel): { pass: number; count: number } {
+  return BAND_CONFIG[band];
+}
+
 export function sectionPassMark(overallPass: number): number {
   return Math.round((overallPass - 0.1) * 100) / 100;
 }
