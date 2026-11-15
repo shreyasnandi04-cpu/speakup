@@ -126,7 +126,18 @@ export function LessonScreen() {
   const [hintOpen, setHintOpen] = useState(false);
   const [tally, setTally] = useState({ correct: 0, total: 0 });
   const [done, setDone] = useState(false);
-  const [tool, setTool] = useState<'outline' | 'words' | 'notes'>('outline');
+  const [tool, setTool] = useState<'outline' | 'words' | 'notes' | null>(null);
+  const questionRef = useRef<HTMLDivElement>(null);
+
+  // Each new step brings the question card into view, under the sticky bar.
+  // The first step starts at the top so the scene title is read first.
+  useEffect(() => {
+    if (index === 0) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    questionRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }, [index, reduced]);
   const [notes, setNotes] = useState('');
   const shownAt = useRef(Date.now());
   const usedHint = useRef(false);
@@ -223,9 +234,14 @@ export function LessonScreen() {
   const checkpointPassed = tally.total > 0 && accuracy >= 0.8;
 
   const openTool = (next: 'outline' | 'words' | 'notes') => {
+    if (tool === next) {
+      setTool(null);
+      return;
+    }
     if (next === 'words' && step && step.kind !== 'teach') usedHint.current = true;
     setTool(next);
   };
+
 
   const restartScene = () => {
     setIndex(0);
@@ -292,20 +308,11 @@ export function LessonScreen() {
   if (done) {
     return (
       <motion.div
-        className="mx-auto grid w-full max-w-4xl gap-5 lg:grid-cols-[250px_minmax(0,1fr)]"
+        className="mx-auto grid w-full max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px]"
         variants={reduced ? staticVariants : popIn}
         initial="hidden"
         animate="show"
       >
-        <StoryRail
-          floor={floor}
-          scene={scene}
-          langName={lang.name}
-          wordCount={wordBank.length}
-          activePhase={4}
-          stepCount={lesson.steps.length}
-          strict
-        />
         <Card>
           <Confetti active={confetti} onComplete={() => setConfetti(false)} />
           <div className="flex flex-col items-center gap-4 py-8 text-center sm:py-10">
@@ -405,6 +412,15 @@ export function LessonScreen() {
             </div>
           </div>
         </Card>
+        <StoryRail
+          floor={floor}
+          scene={scene}
+          langName={lang.name}
+          wordCount={wordBank.length}
+          activePhase={4}
+          stepCount={lesson.steps.length}
+          strict
+        />
       </motion.div>
     );
   }
@@ -416,36 +432,24 @@ export function LessonScreen() {
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
-      <StoryRail
-        floor={floor}
-        scene={scene}
-        langName={lang.name}
-        wordCount={wordBank.length}
-        activePhase={activePhase}
-        stepCount={lesson.steps.length}
-        strict
+    <div className="mx-auto w-full max-w-6xl">
+      <LessonTopBar
+        progress={progress}
+        index={index}
+        total={lesson.steps.length}
+        hearts={hearts}
+        onClose={() => navigate('/app')}
       />
-
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px]">
       <div className="min-w-0 space-y-4">
-        <div className="flex items-start gap-3">
-          <button
-            onClick={() => navigate('/app')}
-            aria-label="Leave lesson"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-pill text-fg-muted transition-colors hover:bg-elevated hover:text-fg cursor-pointer"
-          >
-            <CloseIcon size={18} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="primary">Scene {floor.level}</Badge>
-              <Badge tone="info">{scene.label}</Badge>
-              <span className="text-micro text-fg-subtle">{floorBand(floor)} · {CEFR_LABEL[floorBand(floor)]}</span>
-            </div>
-            <h1 className="mt-2 text-headline">{scene.title}</h1>
-            <p className="mt-1 max-w-2xl text-label text-fg-muted">{scene.opening}</p>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="primary">Lesson {floor.level}</Badge>
+            <Badge tone="info">{scene.label}</Badge>
+            <span className="text-micro text-fg-subtle">{floorBand(floor)} · {CEFR_LABEL[floorBand(floor)]}</span>
           </div>
-          <HeartsRow hearts={hearts} />
+          <h1 className="mt-2 text-title font-bold tracking-tight sm:text-headline">{scene.title}</h1>
+          <p className="mt-1 max-w-2xl text-label text-fg-muted">{scene.opening}</p>
         </div>
 
         <LessonStoryStage
@@ -457,86 +461,7 @@ export function LessonScreen() {
           stepCount={lesson.steps.length}
         />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={tool === 'outline' ? 'secondary' : 'ghost'} icon={<CompassIcon size={15} />} onClick={() => openTool('outline')}>
-            Scene
-          </Button>
-          <Button size="sm" variant={tool === 'words' ? 'secondary' : 'ghost'} icon={<BrainIcon size={15} />} onClick={() => openTool('words')}>
-            Word bank
-          </Button>
-          <Button size="sm" variant={tool === 'notes' ? 'secondary' : 'ghost'} icon={<SparkIcon size={15} />} onClick={() => openTool('notes')}>
-            Notes
-          </Button>
-        </div>
-
-        {tool === 'outline' && (
-          <Card className="p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-title">{scene.location}</h2>
-                <p className="mt-1 max-w-2xl text-label text-fg-muted">{scene.mission}</p>
-              </div>
-              <Badge tone="primary">{scene.role}</Badge>
-            </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-card bg-elevated px-3.5 py-3 hairline">
-                <p className="text-micro text-fg-subtle">Partner</p>
-                <p className="mt-1 text-label font-semibold text-fg">{scene.partner}</p>
-              </div>
-              {scene.beatLabels.map((beat, beatIndex) => (
-                <div key={beat} className="rounded-card bg-elevated px-3.5 py-3 hairline">
-                  <p className="text-micro text-fg-subtle">Beat {beatIndex + 1}</p>
-                  <p className="mt-1 text-label font-semibold text-fg">{beat}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
-
-        {tool === 'words' && (
-          <Card className="p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-title">Scene word bank</h2>
-                <p className="mt-1 text-label text-fg-muted">These are the words the scene can ask from you.</p>
-              </div>
-              <Badge tone="neutral">{wordBank.length} words</Badge>
-            </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {wordBank.map((item) => (
-                <div key={item.id} className="flex items-start justify-between gap-3 rounded-card bg-elevated px-3 py-2.5 hairline">
-                  <div className="min-w-0">
-                    <p className="font-display text-label text-fg">{item.term}</p>
-                    <p className="mt-0.5 text-micro text-fg-muted">{item.translation}</p>
-                  </div>
-                  <button
-                    onClick={() => void speak(item.term, { locale: lang.locale, rate: 0.85 })}
-                    aria-label={`Hear ${item.term}`}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-pill text-fg-subtle transition-colors hover:bg-bg hover:text-fg cursor-pointer"
-                  >
-                    <SpeakerIcon size={15} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
-
-        {tool === 'notes' && (
-          <Card className="p-4">
-            <label htmlFor="scene-notes" className="text-title font-medium text-fg">Story notes</label>
-            <p className="mt-1 text-label text-fg-muted">Write one useful phrase or rule from this scene.</p>
-            <textarea
-              id="scene-notes"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder="Example: use this phrase when..."
-              rows={4}
-              className="mt-3 w-full resize-y rounded-card bg-elevated px-3.5 py-3 text-label text-fg outline-none hairline placeholder:text-fg-subtle focus-visible:border-primary"
-            />
-          </Card>
-        )}
-
+        <div ref={questionRef} className="scroll-mt-24">
         <Card>
           <AnimatePresence mode="wait">
             <motion.div
@@ -721,7 +646,144 @@ export function LessonScreen() {
             </motion.div>
           </AnimatePresence>
         </Card>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={tool === 'outline' ? 'secondary' : 'ghost'} icon={<CompassIcon size={15} />} onClick={() => openTool('outline')}>
+            Scene
+          </Button>
+          <Button size="sm" variant={tool === 'words' ? 'secondary' : 'ghost'} icon={<BrainIcon size={15} />} onClick={() => openTool('words')}>
+            Word bank
+          </Button>
+          <Button size="sm" variant={tool === 'notes' ? 'secondary' : 'ghost'} icon={<SparkIcon size={15} />} onClick={() => openTool('notes')}>
+            Notes
+          </Button>
+        </div>
+
+        {tool === 'outline' && (
+          <Card className="p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-title">{scene.location}</h2>
+                <p className="mt-1 max-w-2xl text-label text-fg-muted">{scene.mission}</p>
+              </div>
+              <Badge tone="primary">{scene.role}</Badge>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-card bg-elevated px-3.5 py-3 hairline">
+                <p className="text-micro text-fg-subtle">Partner</p>
+                <p className="mt-1 text-label font-semibold text-fg">{scene.partner}</p>
+              </div>
+              {scene.beatLabels.map((beat, beatIndex) => (
+                <div key={beat} className="rounded-card bg-elevated px-3.5 py-3 hairline">
+                  <p className="text-micro text-fg-subtle">Beat {beatIndex + 1}</p>
+                  <p className="mt-1 text-label font-semibold text-fg">{beat}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {tool === 'words' && (
+          <Card className="p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-title">Scene word bank</h2>
+                <p className="mt-1 text-label text-fg-muted">These are the words the scene can ask from you.</p>
+              </div>
+              <Badge tone="neutral">{wordBank.length} words</Badge>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {wordBank.map((item) => (
+                <div key={item.id} className="flex items-start justify-between gap-3 rounded-card bg-elevated px-3 py-2.5 hairline">
+                  <div className="min-w-0">
+                    <p className="font-display text-label text-fg">{item.term}</p>
+                    <p className="mt-0.5 text-micro text-fg-muted">{item.translation}</p>
+                  </div>
+                  <button
+                    onClick={() => void speak(item.term, { locale: lang.locale, rate: 0.85 })}
+                    aria-label={`Hear ${item.term}`}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-pill text-fg-subtle transition-colors hover:bg-bg hover:text-fg cursor-pointer"
+                  >
+                    <SpeakerIcon size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {tool === 'notes' && (
+          <Card className="p-4">
+            <label htmlFor="scene-notes" className="text-title font-medium text-fg">Story notes</label>
+            <p className="mt-1 text-label text-fg-muted">Write one useful phrase or rule from this scene.</p>
+            <textarea
+              id="scene-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Example: use this phrase when..."
+              rows={4}
+              className="mt-3 w-full resize-y rounded-card bg-elevated px-3.5 py-3 text-label text-fg outline-none hairline placeholder:text-fg-subtle focus-visible:border-primary"
+            />
+          </Card>
+        )}
+
       </div>
+      <StoryRail
+        floor={floor}
+        scene={scene}
+        langName={lang.name}
+        wordCount={wordBank.length}
+        activePhase={activePhase}
+        stepCount={lesson.steps.length}
+        strict
+      />
+      </div>
+    </div>
+  );
+}
+
+function LessonTopBar({
+  progress,
+  index,
+  total,
+  hearts,
+  onClose,
+}: {
+  progress: number;
+  index: number;
+  total: number;
+  hearts: number;
+  onClose: () => void;
+}) {
+  return (
+    <div className="glass-nav sticky top-3 z-20 flex items-center gap-3 rounded-pill px-2 py-1.5 sm:gap-4">
+      <button
+        onClick={onClose}
+        aria-label="Leave lesson"
+        className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-fg-muted transition-colors hover:bg-elevated hover:text-fg"
+      >
+        <CloseIcon size={18} />
+      </button>
+      <div
+        className="h-3 flex-1 overflow-hidden rounded-full bg-elevated hairline"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={index}
+        aria-label="Lesson progress"
+      >
+        <motion.div
+          className="h-full rounded-full bg-primary"
+          initial={false}
+          animate={{ width: `${Math.max(progress * 100, 2)}%` }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        />
+      </div>
+      <span className="tnum hidden text-micro font-semibold text-fg-muted sm:inline">
+        {index}/{total}
+      </span>
+      <HeartsRow hearts={hearts} />
     </div>
   );
 }
@@ -744,7 +806,7 @@ function StoryRail({
   strict: boolean;
 }) {
   return (
-    <aside className="order-2 lg:order-1">
+    <aside className="hidden lg:sticky lg:top-24 lg:block">
       <Card padded={false} className="overflow-hidden">
         <div className="border-b border-line px-4 py-4">
           <div className="flex items-center justify-between gap-2">
@@ -878,7 +940,7 @@ function TeachCard({
 function HeartsRow({ hearts }: { hearts: number }) {
   const reduced = useReducedMotion();
   return (
-    <div className="flex shrink-0 items-center gap-0.5 pt-2" aria-label={`${hearts} of ${MAX_HEARTS} hearts`}>
+    <div className="flex shrink-0 items-center gap-0.5 pr-2" aria-label={`${hearts} of ${MAX_HEARTS} hearts`}>
       {Array.from({ length: MAX_HEARTS }, (_, i) => {
         const full = i < hearts;
         return (

@@ -71,6 +71,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isShopOpen, setIsShopOpen] = useState(false);
   const lang = languageByCode(targetLang);
+  // Lessons and exams take the whole screen: no nav, no page header. Both
+  // screens carry their own close button back to the path.
+  const focus = /^\/app\/(lesson|exam)\//.test(pathname);
 
   const handleLanguageChange = (next: string) => {
     startLanguage(next);
@@ -106,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1400px] gap-8 px-4 sm:px-6 lg:px-8">
         {/* Sidebar takes over at lg — adaptive-navigation. */}
+        {!focus && (
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto py-6 [scrollbar-width:none] lg:flex [@media(max-height:760px)]:py-4">
           <Brand />
           <nav aria-label="Main" className="mt-10 flex flex-col gap-1 [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:gap-0.5">
@@ -125,10 +129,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </aside>
+        )}
 
         <div className="min-w-0 flex-1">
           {/* Compact header for < lg, where the sidebar is not shown. */}
-          <header className="sticky top-0 z-30 -mx-4 flex items-center justify-between gap-3 border-b border-line/70 bg-bg/80 px-4 py-4 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:hidden">
+          <header className={cn(focus && 'hidden', "sticky top-0 z-30 -mx-4 flex items-center justify-between gap-3 border-b border-line/70 bg-bg/80 px-4 py-4 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:hidden")}>
             <Brand compact />
             <div className="flex items-center gap-2">
               <StatRow streak={streak} xp={xp} compact onShopOpen={() => setIsShopOpen(true)} />
@@ -139,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <div className="hidden items-center justify-between gap-4 py-8 lg:flex">
+          <div className={cn('hidden items-center justify-between gap-4 py-8', !focus && 'lg:flex')}>
             <div>
               <p className="text-label text-fg-muted">Learning</p>
               <h1 className="text-headline">
@@ -154,11 +159,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             so the last card on every page can scroll fully into view instead
             of sitting under the strip.
           */}
-          <div className="pb-[190px] lg:pb-36">{children}</div>
+          <div className={focus ? 'py-5 pb-16 sm:py-7' : 'pb-[190px] lg:pb-36'}>{children}</div>
         </div>
       </div>
 
-      <BottomNav pathname={pathname} />
+      {!focus && <BottomNav pathname={pathname} />}
 
       <AnimatePresence>
         {isSettingsOpen && (
