@@ -213,6 +213,16 @@ export const UserIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** A class: two people, one in front. */
+export const UsersIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="9" cy="9" r="3.25" />
+    <path d="M3 19.5c.8-3.3 3.2-5.2 6-5.2s5.2 1.9 6 5.2" />
+    <path d="M15.5 6.2a3 3 0 0 1 0 5.6" />
+    <path d="M17.5 14.6c1.7.7 2.9 2.4 3.5 4.9" />
+  </Svg>
+);
+
 export const AlertIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 3.5 21.5 20h-19L12 3.5Z" />

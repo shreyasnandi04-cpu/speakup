@@ -10,6 +10,8 @@ const VillageScreen = lazy(() => import('./screens/VillageScreen').then((m) => (
 const GamesHub = lazy(() => import('./screens/GamesHub').then((m) => ({ default: m.GamesHub })));
 const LoginScreen = lazy(() => import('./screens/LoginScreen').then((m) => ({ default: m.LoginScreen })));
 const WelcomeScreen = lazy(() => import('./screens/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
+const ClassroomsScreen = lazy(() => import('./screens/ClassroomsScreen').then((m) => ({ default: m.ClassroomsScreen })));
+const ClassroomScreen = lazy(() => import('./screens/ClassroomScreen').then((m) => ({ default: m.ClassroomScreen })));
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })));
 const PronunciationLab = lazy(() => import('./screens/PronunciationLab').then((m) => ({ default: m.PronunciationLab })));
 import { PathScreen } from './screens/PathScreen';
@@ -32,6 +34,7 @@ const DEPTH: Record<string, number> = {
   '/app/lab': 2,
   '/app/build': 1,
   '/app/profile': 1,
+  '/app/classes': 1,
   '/app/lesson': 2,
 };
 
@@ -121,6 +124,8 @@ export default function App() {
                       <Route path="/lab" element={<PronunciationLab />} />
                       <Route path="/build" element={<BuildScreen />} />
                       <Route path="/profile" element={<ProfileScreen />} />
+                      <Route path="/classes" element={<ClassroomsScreen />} />
+                      <Route path="/classes/:id" element={<ClassroomScreen />} />
                       <Route path="*" element={<Navigate to="/app" replace />} />
                     </Routes>
                     </Suspense>

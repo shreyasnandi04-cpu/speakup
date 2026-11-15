@@ -26,6 +26,7 @@ import {
   SunIcon,
   SettingsIcon,
   UserIcon,
+  UsersIcon,
 } from './ui/Icons';
 
 type NavItem = {
@@ -53,6 +54,7 @@ const NAV: NavItem[] = [
   { to: '/app/tests', label: 'Tests', Icon: ExamIcon },
   { to: '/app/play', label: 'Practice', Icon: GameIcon },
   { to: '/app/call', label: 'Call', Icon: CallIcon },
+  { to: '/app/classes', label: 'Classes', Icon: UsersIcon },
   { to: '/app/build', label: 'Tower', Icon: BuildingIcon },
 ];
 
