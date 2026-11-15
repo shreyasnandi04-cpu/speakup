@@ -68,7 +68,13 @@ type GameDef = {
   tone: 'primary' | 'mastery' | 'warn' | 'info';
   level: 'Quick' | 'Focus' | 'Deep';
   reward: number;
+  group: GameGroup;
+  /** Speech answers are the only ones that earn XP. */
+  speaks?: boolean;
 };
+
+type GameGroup = 'Recall' | 'Listening' | 'Speaking' | 'Grammar & context';
+const GROUPS: GameGroup[] = ['Recall', 'Listening', 'Speaking', 'Grammar & context'];
 
 const GAMES: GameDef[] = [
   {
@@ -81,6 +87,7 @@ const GAMES: GameDef[] = [
     tone: 'warn',
     level: 'Quick',
     reward: 40,
+    group: 'Recall',
   },
   {
     id: 'match',
@@ -92,6 +99,7 @@ const GAMES: GameDef[] = [
     tone: 'primary',
     level: 'Quick',
     reward: 10,
+    group: 'Recall',
   },
   {
     id: 'scene',
@@ -103,6 +111,7 @@ const GAMES: GameDef[] = [
     tone: 'info',
     level: 'Deep',
     reward: 18,
+    group: 'Grammar & context',
   },
   {
     id: 'memory',
@@ -114,6 +123,7 @@ const GAMES: GameDef[] = [
     tone: 'mastery',
     level: 'Focus',
     reward: 14,
+    group: 'Recall',
   },
   {
     id: 'type',
@@ -125,6 +135,7 @@ const GAMES: GameDef[] = [
     tone: 'primary',
     level: 'Deep',
     reward: 16,
+    group: 'Recall',
   },
   {
     id: 'articles',
@@ -136,6 +147,7 @@ const GAMES: GameDef[] = [
     tone: 'warn',
     level: 'Focus',
     reward: 10,
+    group: 'Grammar & context',
   },
   {
     id: 'build',
@@ -147,6 +159,7 @@ const GAMES: GameDef[] = [
     tone: 'mastery',
     level: 'Deep',
     reward: 18,
+    group: 'Grammar & context',
   },
   {
     id: 'listen',
@@ -158,6 +171,7 @@ const GAMES: GameDef[] = [
     tone: 'info',
     level: 'Focus',
     reward: 14,
+    group: 'Listening',
   },
   {
     id: 'lab',
@@ -169,6 +183,8 @@ const GAMES: GameDef[] = [
     tone: 'info',
     level: 'Deep',
     reward: 20,
+    group: 'Speaking',
+    speaks: true,
   },
   {
     id: 'speed',
@@ -180,6 +196,7 @@ const GAMES: GameDef[] = [
     tone: 'warn',
     level: 'Quick',
     reward: 12,
+    group: 'Recall',
   },
 ];
 
@@ -201,7 +218,7 @@ export function GamesHub() {
   const attempts = useStore((s) => s.attempts);
   const dueCount = useDueCount();
   const pacing = usePacing();
-  const [filter, setFilter] = useState<'All' | GameDef['level']>('All');
+  const [filter, setFilter] = useState<'All' | GameGroup>('All');
   const taught = useTaughtVocab(targetLang);
   const visibleGames = useMemo(() => {
     const hasArticles = articleNouns(taught).length >= 4;
@@ -219,7 +236,7 @@ export function GamesHub() {
   }, [dueCount, pacing.state, visibleGames]);
 
   const filteredGames = useMemo(
-    () => (filter === 'All' ? visibleGames : visibleGames.filter((game) => game.level === filter)),
+    () => (filter === 'All' ? visibleGames : visibleGames.filter((game) => game.group === filter)),
     [filter, visibleGames],
   );
 
@@ -360,11 +377,11 @@ export function GamesHub() {
 
           <motion.div variants={reduced ? staticVariants : riseIn} className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-label font-medium">Choose your run</p>
-              <p className="mt-0.5 text-micro text-fg-subtle">Short, focused, or deep practice.</p>
+              <h3 className="text-lead font-semibold">All games</h3>
+              <p className="mt-0.5 text-micro text-fg-subtle">Every game replays words you have been taught. Only speaking earns XP.</p>
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter games by session length">
-              {(['All', 'Quick', 'Focus', 'Deep'] as const).map((option) => (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter games by skill">
+              {(['All', ...GROUPS] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
@@ -381,55 +398,46 @@ export function GamesHub() {
             </div>
           </motion.div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {filteredGames.map((game) => {
               const { Icon } = game;
               return (
                 <motion.button
                   key={game.id}
                   variants={reduced ? staticVariants : riseIn}
-                  whileHover={reduced ? undefined : { y: -3 }}
                   whileTap={reduced ? undefined : { scale: 0.99 }}
                   onClick={() => navigate(game.id === 'lab' ? '/app/lab' : `/app/play/${game.id}`)}
-                  className="group cursor-pointer text-left focus-visible:outline-none"
+                  className="group h-full cursor-pointer text-left focus-visible:outline-none"
                 >
-                  <Card className="relative h-full overflow-hidden transition-[border-color,box-shadow,transform] duration-300 group-hover:-translate-y-0.5 group-hover:border-line-strong group-hover:shadow-e2">
-                    {GAME_HOST[game.id] && (
-                      <div
-                        className="pointer-events-none absolute -bottom-2 right-2 opacity-90 transition-transform duration-300 group-hover:-translate-y-1.5"
-                        aria-hidden
-                      >
-                        <CastCharacter id={GAME_HOST[game.id]} size={58} />
-                      </div>
-                    )}
-                    <div className="flex items-start gap-4 pr-14">
-                      <motion.span
-                        whileHover={reduced ? undefined : { rotate: -6, scale: 1.06 }}
-                        className={cn(
-                          'grid h-11 w-11 shrink-0 place-items-center rounded-xl',
-                          TONE_CLASSES[game.tone],
-                        )}
-                      >
-                        <Icon size={22} />
-                      </motion.span>
+                  <Card className="flex h-full flex-col transition-[border-color,box-shadow,transform] duration-300 group-hover:-translate-y-0.5 group-hover:border-line-strong group-hover:shadow-e2 group-focus-visible:border-primary">
+                    <div className="flex items-start gap-3">
+                      <span className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl', TONE_CLASSES[game.tone])}>
+                        <Icon size={21} />
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-lead font-semibold">{game.title}</h3>
-                          <ArrowRightIcon
-                            size={17}
-                            className="mt-1 shrink-0 text-fg-subtle transition-transform duration-200 group-hover:translate-x-0.5"
-                          />
-                        </div>
-                        <p className="mt-1.5 text-label text-fg-muted">{game.blurb}</p>
-                        <div className="mt-3.5 flex flex-wrap gap-2">
-                          <Badge tone={game.tone}>{game.trains}</Badge>
-                          <Badge>{game.minutes}</Badge>
-                          <Badge>{game.level}</Badge>
-                          <Badge tone="mastery" icon={<GemIcon size={11} />}>
-                            +{game.reward}
-                          </Badge>
-                        </div>
+                        <h3 className="text-lead font-semibold leading-tight">{game.title}</h3>
+                        <p className="mt-0.5 text-micro font-medium text-fg-subtle">{game.trains}</p>
                       </div>
+                      <ArrowRightIcon
+                        size={17}
+                        className="mt-1 shrink-0 text-fg-subtle transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
+                      />
+                    </div>
+                    <p className="mt-3 text-label text-fg-muted">{game.blurb}</p>
+                    <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-micro text-fg-muted">
+                      <span className="flex items-center gap-1">
+                        <ClockIcon size={12} />
+                        {game.minutes}
+                      </span>
+                      <span className="flex items-center gap-1 text-info">
+                        <GemIcon size={12} />+{game.reward}
+                      </span>
+                      {game.speaks && (
+                        <span className="flex items-center gap-1 font-semibold text-primary">
+                          <MicIcon size={12} />
+                          Earns XP
+                        </span>
+                      )}
                     </div>
                   </Card>
                 </motion.button>
