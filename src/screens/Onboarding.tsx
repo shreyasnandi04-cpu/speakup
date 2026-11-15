@@ -1,7 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RegistrationStoryGuide, type EntryGuideCopy } from '../components/EntryVillageGuide';
 import { ExamParts } from '../components/ExamParts';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -43,90 +42,6 @@ const FIELD_CLS =
 
 const PLACEMENT_QUESTION_COUNT = 12;
 const PLACEMENT_PASS_MARK = 0.8;
-
-function onboardingGuide({
-  registered,
-  learnerName,
-}: {
-  registered: boolean;
-  learnerName: string;
-}): EntryGuideCopy {
-  const firstName = learnerName.trim().split(/\s+/)[0] || 'friend';
-
-  if (!registered) {
-    return {
-      chapter: 'Tutorial 1: Meet Ping',
-      eyebrow: 'First guide',
-      title: learnerName.trim() ? `${firstName}, welcome to SpeakUp village.` : 'Welcome to SpeakUp village.',
-      body: 'Ping opens the training path for new learners first. Watch the village wake up, meet your guide, then create the Student ID that keeps your progress safe.',
-      dialogue: `Welcome, ${firstName}. I will guide you through the first quest, then you can register at the village gate.`,
-      quest: 'Reach the registration gate.',
-      reward: 'Student ID forge unlocked',
-      action: 'wave',
-      badges: ['Register', 'Choose course', 'Start lesson'],
-      cta: 'Start registration',
-      storyCards: [
-        {
-          label: 'Scene 1',
-          title: 'The village wakes up',
-          body: 'A new learner arrives. Houses light up, the big tree marks the training ground, and Ping comes to meet you.',
-          tone: 'primary',
-          icon: 'village',
-        },
-        {
-          label: 'Scene 2',
-          title: 'Meet your guide',
-          body: 'Ping explains the first path: make an ID, choose a course, set your goal, and begin at the right level.',
-          tone: 'info',
-          icon: 'guide',
-        },
-        {
-          label: 'Scene 3',
-          title: 'Open the gate',
-          body: 'Register your name at the gate. SpeakUp will forge a Student ID so this device remembers your journey.',
-          tone: 'mastery',
-          icon: 'gate',
-        },
-      ],
-    };
-  }
-
-  return {
-    chapter: 'Tutorial 2: Enter the Village',
-    eyebrow: 'New member',
-    title: `${firstName}, the village gate is open.`,
-    body: 'Your Student ID is ready. Ping now walks you into SpeakUp village and shows the first places you will use to start learning.',
-    dialogue: 'Great. The gate knows your ID now. Follow me into the village, then we will choose your first training path.',
-    quest: 'Enter SpeakUp village.',
-    reward: 'First training path unlocked',
-    action: 'celebrate',
-    badges: ['ID saved', 'Choose language', 'Begin path'],
-    cta: 'Enter village',
-    storyCards: [
-      {
-        label: 'Gate opened',
-        title: 'Your ID becomes the key',
-        body: 'This Student ID brings you back to your saved progress on this device.',
-        tone: 'primary',
-        icon: 'gate',
-      },
-      {
-        label: 'Village map',
-        title: 'Ping marks the first path',
-        body: 'The village starts simple: choose a language, pick a daily rhythm, and unlock the right starting level.',
-        tone: 'info',
-        icon: 'guide',
-      },
-      {
-        label: 'First quest',
-        title: 'Training begins next',
-        body: 'After this guide, you choose your first course and Ping prepares your opening lesson path.',
-        tone: 'mastery',
-        icon: 'village',
-      },
-    ],
-  };
-}
 
 function shuffle<T>(items: T[]): T[] {
   const next = [...items];
@@ -207,8 +122,6 @@ export function Onboarding() {
   const [nativeLang, setNativeLang] = useState(profile.nativeLang || 'en');
   const [studentClass, setStudentClass] = useState(profile.studentClass || '');
   const [registered, setRegistered] = useState(Boolean(profile.studentId && profile.name));
-  const [registrationGuideSeen, setRegistrationGuideSeen] = useState(Boolean(profile.studentId && profile.name));
-  const [villageArrivalGuideSeen, setVillageArrivalGuideSeen] = useState(Boolean(profile.studentId && profile.name));
 
   const reduced = useReducedMotion();
   const setProfile = useStore((s) => s.setProfile);
@@ -361,13 +274,6 @@ export function Onboarding() {
   };
 
   const question = questions[qIndex];
-  const guide = onboardingGuide({
-    registered,
-    learnerName: name,
-  });
-  const showRegistrationIntro = step === 'register' && !registered && !registrationGuideSeen;
-  const showVillageArrivalGuide = step === 'register' && registered && !villageArrivalGuideSeen;
-  const showStoryGuide = showRegistrationIntro || showVillageArrivalGuide;
 
   return (
     <div className="ambient-field grain-overlay relative min-h-dvh overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
@@ -375,27 +281,12 @@ export function Onboarding() {
       <div
         className={cn(
           'relative z-10 mx-auto flex min-h-[calc(100dvh-3rem)] w-full flex-col justify-center',
-          showStoryGuide ? 'max-w-5xl' : 'max-w-xl',
+          'max-w-xl',
         )}
       >
         <div className="w-full">
           <SetupHeader reduced={!!reduced} />
 
-          {showStoryGuide ? (
-            <RegistrationStoryGuide
-              guide={guide}
-              learnerName={name}
-              studentId={studentId}
-              onStart={() => {
-                if (showRegistrationIntro) {
-                  setRegistrationGuideSeen(true);
-                  return;
-                }
-                setVillageArrivalGuideSeen(true);
-                setStep('language');
-              }}
-            />
-          ) : (
             <>
               <StepDots step={step} />
 
@@ -783,7 +674,6 @@ export function Onboarding() {
             </motion.div>
               </AnimatePresence>
             </>
-          )}
         </div>
       </div>
     </div>

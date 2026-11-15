@@ -9,6 +9,7 @@ const CallScreen = lazy(() => import('./screens/CallScreen').then((m) => ({ defa
 const VillageScreen = lazy(() => import('./screens/VillageScreen').then((m) => ({ default: m.VillageScreen })));
 const GamesHub = lazy(() => import('./screens/GamesHub').then((m) => ({ default: m.GamesHub })));
 const LoginScreen = lazy(() => import('./screens/LoginScreen').then((m) => ({ default: m.LoginScreen })));
+const WelcomeScreen = lazy(() => import('./screens/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })));
 const PronunciationLab = lazy(() => import('./screens/PronunciationLab').then((m) => ({ default: m.PronunciationLab })));
 import { PathScreen } from './screens/PathScreen';
@@ -66,7 +67,8 @@ export default function App() {
     <Suspense fallback={<RouteFallback />}>
     <Routes>
       {/* Public Marketing Routes */}
-      <Route path="/" element={<Navigate to="/app" replace />} />
+      <Route path="/" element={<Navigate to={onboarded ? '/app' : '/welcome'} replace />} />
+      <Route path="/welcome" element={onboarded ? <Navigate to="/app" replace /> : <WelcomeScreen />} />
       <Route path="/languages" element={<LanguagesCatalog />} />
 
       {/* Onboarding Flow */}
@@ -81,7 +83,7 @@ export default function App() {
         path="/app/*"
         element={
           !onboarded ? (
-            <Navigate to="/onboarding" replace />
+            <Navigate to="/welcome" replace />
           ) : (
             <AppShell>
               <main

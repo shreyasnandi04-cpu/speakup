@@ -3,6 +3,18 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      // Fine tint steps used across the UI (bg-primary/12, bg-mastery/8 …).
+      // Tailwind only emits opacity modifiers on its scale, so without these
+      // every such tile, badge and border silently rendered with no colour.
+      opacity: {
+        6: '0.06',
+        8: '0.08',
+        12: '0.12',
+        14: '0.14',
+        16: '0.16',
+        18: '0.18',
+        22: '0.22',
+      },
       colors: {
         // Semantic tokens only — components never reference raw hex.
         bg: 'rgb(var(--bg) / <alpha-value>)',
