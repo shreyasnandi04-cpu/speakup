@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { useEscape } from '../lib/useEscape';
 import { useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { Button } from './ui/Button';
@@ -58,6 +59,7 @@ const SHOP_ITEMS: ShopItem[] = [
 ];
 
 export function ShopModal({ isOpen, onClose }: ShopModalProps) {
+  useEscape(onClose, isOpen);
   const gems = useStore((s) => s.gems);
   const inventory = useStore((s) => s.inventory);
   const buyItem = useStore((s) => s.buyItem);
@@ -100,11 +102,14 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
         transition={{ duration: 0.25, ease: 'easeOut' }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shop-title"
         className="glass-modal relative w-full max-w-md overflow-hidden rounded-panel"
       >
         <Card padded={false} className="border-0">
           <div className="flex items-center justify-between p-5 border-b border-line">
-            <h3 className="text-title font-semibold flex items-center gap-2">
+            <h3 id="shop-title" className="text-title font-semibold flex items-center gap-2">
               <GemIcon size={18} className="text-info" />
               Gems Shop
             </h3>
@@ -116,7 +121,8 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
               <button
                 onClick={onClose}
                 aria-label="Close shop"
-                className="grid h-8 w-8 place-items-center rounded-full text-fg-muted hover:bg-elevated hover:text-fg transition-colors"
+                autoFocus
+                className="-mr-1.5 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-elevated hover:text-fg transition-colors"
               >
                 <CloseIcon size={16} />
               </button>

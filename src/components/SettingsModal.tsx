@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { useEscape } from '../lib/useEscape';
 import { useState } from 'react';
 import { LANGUAGES } from '../engine/content';
 import { clearClips } from '../lib/portfolio';
@@ -21,6 +22,7 @@ const GOALS = [
 ];
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
+  useEscape(onClose, isOpen);
   const profile = useStore((s) => s.profile);
   const setProfile = useStore((s) => s.setProfile);
   const theme = useStore((s) => s.theme);
@@ -103,11 +105,14 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
         transition={{ duration: 0.25, ease: 'easeOut' }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
         className="glass-modal relative w-full max-w-lg overflow-hidden rounded-panel"
       >
         <Card padded={false} className="border-0">
           <div className="flex items-center justify-between p-5 border-b border-line">
-            <h3 className="text-title font-semibold flex items-center gap-2.5">
+            <h3 id="settings-title" className="text-title font-semibold flex items-center gap-2.5">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/12 text-primary">
                 <SparkIcon size={17} />
               </span>
@@ -116,7 +121,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <button
               onClick={onClose}
               aria-label="Close settings"
-              className="grid h-8 w-8 place-items-center rounded-full text-fg-muted hover:bg-elevated hover:text-fg transition-colors"
+              autoFocus
+              className="-mr-1.5 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-elevated hover:text-fg transition-colors"
             >
               <CloseIcon size={16} />
             </button>
