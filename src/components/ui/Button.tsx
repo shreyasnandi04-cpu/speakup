@@ -1,3 +1,4 @@
+import { Spinner } from './Loader';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { spring } from '../../design/motion';
@@ -71,10 +72,7 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <span
-          className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
-          aria-hidden="true"
-        />
+        <Spinner size={17} className="shrink-0" />
       ) : (
         icon
       )}

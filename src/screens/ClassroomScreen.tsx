@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
+import { PageLoader } from '../components/ui/Loader';
 import { ArrowLeftIcon, CallIcon, CheckIcon, ClockIcon, CloseIcon } from '../components/ui/Icons';
 import { riseIn, staggerParent, staticVariants } from '../design/motion';
 import { languageByCode } from '../engine/content';
@@ -122,7 +123,7 @@ export function ClassroomScreen() {
       </Card>
     );
   }
-  if (room === undefined) return <p className="py-16 text-center text-label text-fg-muted">Opening class…</p>;
+  if (room === undefined) return <PageLoader label="Opening class" />;
   if (room === null) {
     return (
       <Card className="max-w-xl">

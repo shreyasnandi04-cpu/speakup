@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { PageLoader } from '../components/ui/Loader';
 import { ArrowRightIcon, CallIcon, LockIcon, SparkIcon, UsersIcon } from '../components/ui/Icons';
 import { riseIn, staggerParent, staticVariants } from '../design/motion';
 import { LANGUAGES, languageByCode } from '../engine/content';
@@ -34,7 +35,7 @@ export function ClassroomsScreen() {
   const session = useCloudSession();
 
   if (!cloudConfigured) return <NotSetUp />;
-  if (session === undefined) return <p className="py-16 text-center text-label text-fg-muted">Loading classes…</p>;
+  if (session === undefined) return <PageLoader label="Loading your classes" />;
   if (!session) return <ActivateId />;
   return <MyClasses />;
 }
@@ -187,7 +188,7 @@ function MyClasses() {
         <h3 className="mb-3 px-1 text-lead font-semibold">Your classes</h3>
         {error && <p className="mb-3 text-label text-danger" role="alert">{error}</p>}
         {classes === null ? (
-          <p className="text-label text-fg-muted">Loading…</p>
+          <PageLoader label="Loading your classes" className="min-h-[160px]" />
         ) : classes.length === 0 ? (
           <Card className="text-center">
             <p className="text-body font-medium">No classes yet</p>

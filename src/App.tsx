@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { PageLoader } from './components/ui/Loader';
 import { duration, ease } from './design/motion';
 const BuildScreen = lazy(() => import('./screens/BuildScreen').then((m) => ({ default: m.BuildScreen })));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
@@ -150,8 +151,6 @@ export default function App() {
 
 function RouteFallback() {
   return (
-    <div className="grid min-h-[40vh] place-items-center" role="status" aria-label="Loading">
-      <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
-    </div>
+    <PageLoader label="Loading" className="min-h-[40vh]" />
   );
 }

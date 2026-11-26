@@ -436,3 +436,24 @@
     }
   }
 }
+
+/* Loaders (components/ui/Loader.tsx, from svg-spinners, MIT). */
+.su-spin {
+  transform-origin: center;
+  animation: su-spin 0.75s linear infinite;
+}
+@keyframes su-spin {
+  100% { transform: rotate(360deg); }
+}
+.su-fade {
+  animation: su-fade 0.8s linear infinite;
+  animation-delay: -0.8s;
+}
+@keyframes su-fade {
+  93.75%, 100% { opacity: 0.2; }
+}
+/* A frozen spinner reads as "stuck", so reduced motion slows them instead. */
+@media (prefers-reduced-motion: reduce) {
+  .su-spin { animation-duration: 2.4s; }
+  .su-fade { animation-duration: 2.4s; }
+}
