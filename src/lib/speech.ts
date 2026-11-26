@@ -1,7 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PhonemeScore } from '../components/ui/Waveform';
 
-/* Text-to-speech output is disabled; microphone recognition remains available. */
+/* ────────────────────────────  Text to speech  ──────────────────────────── */
+/*
+  Speech output was switched off in an earlier redesign ("silent by design"),
+  which left calls, "Hear it slowly" and listening questions silent. Restored
+  from the original, with three safeguards: voice loading can't hang, onEnd
+  fires exactly once, and primeSpeech() unlocks audio on phones.
+*/
+
+let voicesCache: SpeechSynthesisVoice[] = [];
+
+function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  return new Promise((resolve) => {
+    const existing = speechSynthesis.getVoices();
+    if (existing.length) {
+      voicesCache = existing;
+      resolve(existing);
+      return;
+    }
+    // Chrome fills the list asynchronously; some browsers never fire the event.
+    const done = () => {
+      speechSynthesis.removeEventListener('voiceschanged', done);
+      window.clearTimeout(timer);
+      voicesCache = speechSynthesis.getVoices();
+      resolve(voicesCache);
+    };
+    const timer = window.setTimeout(done, 900);
+    speechSynthesis.addEventListener('voiceschanged', done);
+  });
+}
+
+/** Best available voice for a locale, falling back to the base language. */
+async function pickVoice(locale: string): Promise<SpeechSynthesisVoice | undefined> {
+  const voices = voicesCache.length ? voicesCache : await loadVoices();
+  const base = locale.split('-')[0];
+  const norm = (v: SpeechSynthesisVoice) => v.lang.replace('_', '-');
+  return voices.find((v) => norm(v) === locale) ?? voices.find((v) => norm(v).startsWith(base));
+}
 
 export type SpeakOptions = {
   locale?: string;
@@ -11,15 +47,59 @@ export type SpeakOptions = {
   onBoundary?: (charIndex: number) => void;
 };
 
+export function speechOutputSupported(): boolean {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+}
+
+/**
+ * Phones (iOS Safari especially) only allow speech that starts inside a tap.
+ * Call this synchronously from the tap that begins a call or a lesson, so the
+ * lines that follow after a short delay are allowed to play.
+ */
+export function primeSpeech(): void {
+  if (!speechOutputSupported()) return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  } catch {
+    /* nothing to unlock */
+  }
+}
+
 export async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
-  // SpeakUp is silent by design. Resolve callbacks so listening drills and
-  // other timed states do not get stuck waiting for a voice that is disabled.
-  void text;
-  opts.onEnd?.();
+  let ended = false;
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    opts.onEnd?.();
+  };
+  if (!speechOutputSupported() || !text.trim()) {
+    finish();
+    return;
+  }
+  const { locale = 'es-ES', rate = 1, pitch = 1 } = opts;
+
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = locale;
+  utter.rate = rate;
+  utter.pitch = pitch;
+
+  const voice = await pickVoice(locale);
+  if (voice) utter.voice = voice;
+
+  if (opts.onBoundary) utter.onboundary = (e) => opts.onBoundary?.(e.charIndex);
+  utter.onend = finish;
+  utter.onerror = finish;
+
+  // Chrome can leave the queue paused after a tab switch.
+  speechSynthesis.resume();
+  speechSynthesis.speak(utter);
 }
 
 export function stopSpeaking(): void {
-  // No speech synthesis is active in silent mode.
+  if (speechOutputSupported()) speechSynthesis.cancel();
 }
 
 /* ─────────────────────────  Speech recognition  ─────────────────────────── */
