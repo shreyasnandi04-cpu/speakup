@@ -39,6 +39,32 @@ const PING_DIALOGUES: Partial<Record<BuddyAction, string[]>> = {
  * Roams the bottom of the world, mines materials for your tower, burrows underground to sleep,
  * and coaches you with study tips, explanations, and encouragement.
  */
+/*
+  Human pacing for Ping's replies. A person reads your message, thinks for a
+  moment, then types — so a reply waits a short "thinking" beat plus typing
+  time that grows with its length, with a little natural variation. Long
+  answers arrive as two or three messages, split at sentence ends, with Ping
+  typing again in between.
+*/
+const MAX_CHUNK = 150;
+
+function splitReply(text: string): string[] {
+  const sentences = text.match(/[^.!?]+[.!?]+["”»)]*\s*|[^.!?]+$/g)?.map((x) => x.trim()).filter(Boolean) ?? [text];
+  const chunks: string[] = [];
+  for (const sentence of sentences) {
+    const last = chunks[chunks.length - 1];
+    if (last && (last + ' ' + sentence).length <= MAX_CHUNK) chunks[chunks.length - 1] = `${last} ${sentence}`;
+    else chunks.push(sentence);
+  }
+  // Never more than three bubbles: fold any overflow into the last one.
+  while (chunks.length > 3) chunks.splice(chunks.length - 2, 2, `${chunks[chunks.length - 2]} ${chunks[chunks.length - 1]}`);
+  return chunks;
+}
+
+const jitter = (ms: number) => ms * (0.85 + Math.random() * 0.3);
+const thinkMs = (reduced: boolean) => (reduced ? 200 : jitter(600));
+const typeMs = (text: string, reduced: boolean) => (reduced ? 150 : jitter(Math.min(2300, Math.max(600, text.length * 24))));
+
 export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
@@ -366,15 +392,12 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
       replyTimer.current = window.setTimeout(() => {
         setListening(false);
         setThinking(false);
-        say({ from: 'tutor', text: 'I am awake! Ready to mine more words and build our tower. What should we practice?' });
+        deliver({ from: 'tutor', text: 'I am awake! Ready to mine more words and build our tower. What should we practice?' });
       }, listenBeat);
     } else if (messages.length === 0) {
       replyTimer.current = window.setTimeout(
         () => {
-          setListening(false);
-          setThinking(true);
-          setAction('thinking');
-          say(
+          deliver(
             entryMode
               ? {
                   from: 'tutor',
@@ -394,22 +417,66 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     }
   };
 
+  const pending = useRef<number[]>([]);
+  /** Parts of the current reply not yet shown, so an interruption can finish them. */
+  const unsent = useRef<TutorTurn[]>([]);
+  const clearPending = () => {
+    pending.current.forEach((id) => window.clearTimeout(id));
+    pending.current = [];
+    unsent.current = [];
+  };
+  /** A new question mid-reply: finish the current answer at once rather than drop half of it. */
+  const flushPending = () => {
+    const rest = unsent.current;
+    clearPending();
+    if (rest.length) {
+      const last = rest[rest.length - 1];
+      say({ ...last, text: rest.map((r) => r.text).join(' ') });
+    }
+  };
+  useEffect(() => clearPending, []);
+
+  /** Show the typing indicator, then each part of the reply after a human-length pause. */
+  const deliver = (reply: TutorTurn) => {
+    clearPending();
+    const parts = splitReply(reply.text);
+    const turns: TutorTurn[] = parts.map((part, i) =>
+      i === parts.length - 1 ? { ...reply, text: part } : { from: 'tutor', text: part },
+    );
+    unsent.current = [...turns];
+    setListening(false);
+    setThinking(true);
+    setAction('thinking');
+    let at = thinkMs(!!reduced);
+    turns.forEach((turn, i) => {
+      const lastPart = i === turns.length - 1;
+      at += typeMs(turn.text, !!reduced);
+      pending.current.push(
+        window.setTimeout(() => {
+          unsent.current = unsent.current.slice(1);
+          say(turn);
+          if (!lastPart) setThinking(true); // still typing the next part
+        }, at),
+      );
+      if (!lastPart) at += reduced ? 100 : jitter(380);
+    });
+  };
+
   const send = (raw: string) => {
     const text = raw.trim();
     if (!text) return;
+    flushPending();
+    window.clearTimeout(replyTimer.current);
     say({ from: 'you', text });
     setInput('');
     seedRef.current += 1;
     const reply = tutorReply(text, targetLang, seedRef.current);
-    setListening(false);
-    setThinking(true);
-    setAction('thinking');
     triggerSpeech('thinking');
-    window.clearTimeout(replyTimer.current);
-    replyTimer.current = window.setTimeout(() => say(reply), reduced ? 0 : 620);
+    deliver(reply);
   };
 
   const closeChat = () => {
+    clearPending();
     window.clearTimeout(replyTimer.current);
     setListening(false);
     setThinking(false);
@@ -677,7 +744,7 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
                   initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ duration: reduced ? 0.01 : 0.24, ease: 'easeOut' }}
-                  className={cn('flex', m.from === 'you' ? 'justify-end' : 'justify-start')}
+                  className={cn('flex flex-col', m.from === 'you' ? 'items-end' : 'items-start')}
                 >
                   <div
                     className={cn(
@@ -720,6 +787,23 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
                       </button>
                     )}
                   </div>
+                  {m.from === 'tutor' && m.suggestions && i === messages.length - 1 && !thinking && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {m.suggestions.map((sg) => (
+                        <button
+                          key={sg.label}
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            send(sg.q);
+                          }}
+                          className="cursor-pointer rounded-pill border border-primary/35 bg-primary/8 px-2.5 py-1 text-micro font-medium text-primary transition-colors hover:bg-primary/15"
+                        >
+                          {sg.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </motion.div>
                 ))}
                 {thinking && (
@@ -731,6 +815,7 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
                     aria-live="polite"
                   >
                     <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-elevated px-3.5 py-2.5 hairline">
+                      <span className="sr-only">Ping is typing</span>
                       {[0, 1, 2].map((dot) => (
                         <motion.span
                           key={dot}

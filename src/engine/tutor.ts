@@ -1,5 +1,6 @@
 import { languageByCode, vocabForLang, type VocabItem } from './content';
 import { detectCorrections } from './conversation';
+import { knowledgeById, matchKnowledge, type KnowledgeEntry } from './knowledge';
 
 /**
  * Ping — the little study buddy.
@@ -16,7 +17,20 @@ export type TutorTurn = {
   from: 'tutor' | 'you';
   text: string;
   example?: { text: string; translation: string };
+  /** Follow-up questions to offer as tappable chips. */
+  suggestions?: Array<{ label: string; q: string }>;
 };
+
+/** Phrasing used when a suggestion chip is tapped; must match its own entry. */
+const chipFor = (e: KnowledgeEntry) => ({ label: e.topic, q: e.ask[0] });
+
+function fromKnowledge(e: KnowledgeEntry): TutorTurn {
+  const next = (e.next ?? []).map(knowledgeById).filter((x): x is KnowledgeEntry => !!x).slice(0, 3);
+  return { from: 'tutor', text: e.answer, example: e.example, suggestions: next.length ? next.map(chipFor) : undefined };
+}
+
+/** A confident answer needs a whole-phrase hit (score ≥ 3) or a near-miss typo (2.5). */
+const CONFIDENT = 2.5;
 
 const FACTS: string[] = [
   'German has three words for "the": der, die and das. Tricky! Play the der·die·das game to get them.',
@@ -139,6 +153,10 @@ export function tutorReply(input: string, lang: string, seed: number): TutorTurn
     }
   }
 
+  // The answer bank: grammar, phrases, sounds and how the app works.
+  const matches = matchKnowledge(input, lang);
+  if (matches[0] && matches[0].score >= CONFIDENT) return fromKnowledge(matches[0].entry);
+
   if (/(how (does|do)\b.*\bwork|how it works|register|sign up|student id)/.test(q))
     return t(
       'Register with your name first. SpeakUp gives you one Student ID that stays with you across languages, then your chosen language and entry level decide which placement exam Ping prepares you for.',
@@ -188,7 +206,15 @@ export function tutorReply(input: string, lang: string, seed: number): TutorTurn
     return t(text, w.example);
   }
 
-  return t(
-    `I haven't taught that one yet. Try a ${name} word from your lessons, or ask me for a study plan or pronunciation tip.`,
-  );
+  const near = matches.slice(0, 3).map((m) => m.entry);
+  const starters = ['de.gender', 'de.cases', 'de.cafe', 'app.xp']
+    .map(knowledgeById)
+    .filter((e): e is KnowledgeEntry => !!e && (e.lang === 'any' || e.lang === lang));
+  return {
+    from: 'tutor',
+    text: near.length
+      ? `I'm not sure I got that. Did you mean one of these?`
+      : `I don't have an answer for that one yet. Ask me what a ${name} word means, how to say something, or tap a topic below.`,
+    suggestions: (near.length ? near : starters).slice(0, 3).map(chipFor),
+  };
 }
