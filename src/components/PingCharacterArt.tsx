@@ -1,20 +1,12 @@
 import { motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { Mascot, type Direction, type Reaction } from './mascot/Mascot';
 
 /*
-  Frames are WebP (about 25 KB each instead of 155 KB PNG) and resolved against
-  Vite's base URL, so they also load when the site is served from a subpath
-  such as GitHub Pages' /speakup/.
+  Ping is drawn with the page-mascot "beard" character (MIT, see
+  components/mascot/Mascot.tsx). The effect layers around him — dust, sparks,
+  sonar rings, thought dots, sparkles — are SpeakUp's own.
 */
-const FRAMES = `${import.meta.env.BASE_URL}characters/frames/`;
-
-// Warm the cache so switching poses never flashes an empty frame.
-if (typeof window !== 'undefined') {
-  for (const f of ['idle', 'walk-1', 'walk-2', 'think', 'celebrate', 'wave']) {
-    const img = new Image();
-    img.src = `${FRAMES}${f}.webp`;
-  }
-}
+const PING_MASCOT = 'beard';
 
 export type BuddyAction =
   | 'idle'
@@ -48,20 +40,6 @@ export function PingCharacterArt({
   boosted = false,
   speaking = false,
 }: PingCharacterArtProps) {
-  const [walkStep, setWalkStep] = useState(0);
-
-  // Walk cycle animation: alternates between walk-1 and walk-2
-  useEffect(() => {
-    if (action !== 'walk' && action !== 'mine' && action !== 'build') {
-      setWalkStep(0);
-      return;
-    }
-    const interval = window.setInterval(() => {
-      setWalkStep((prev) => (prev === 0 ? 1 : 0));
-    }, 220);
-    return () => window.clearInterval(interval);
-  }, [action]);
-
   const isLeft = facing === 'left';
   const isWalking = action === 'walk';
   const isMining = action === 'mine' || action === 'build';
@@ -73,25 +51,20 @@ export function PingCharacterArt({
   // sleep state handled by MinerBurrow
   const isBurrowing = action === 'burrow';
 
-  // Determine frame image
-  let frameSrc = `${FRAMES}idle.webp`;
-  if (isWalking) {
-    frameSrc = walkStep === 0 ? `${FRAMES}walk-1.webp` : `${FRAMES}walk-2.webp`;
-  } else if (isMining) {
-    frameSrc = walkStep === 0 ? `${FRAMES}walk-1.webp` : `${FRAMES}walk-2.webp`;
-  } else if (isWaving) {
-    frameSrc = `${FRAMES}idle.webp`;
-  } else if (isThinking) {
-    frameSrc = `${FRAMES}think.webp`;
-  } else if (isCelebrating) {
-    frameSrc = `${FRAMES}celebrate.webp`;
-  } else if (isTalking) {
-    frameSrc = `${FRAMES}idle.webp`;
-  } else if (isListening) {
-    frameSrc = `${FRAMES}think.webp`;
-  }
+  // Expression and gaze stand in for the old pose frames.
+  const reaction: Reaction | null = isCelebrating
+    ? 'delighted'
+    : action === 'sleep'
+        ? 'sleepy'
+        : null;
+  const look: Direction | undefined = isThinking
+    ? 'up-left'
+    : isWalking || isMining
+      ? isLeft
+        ? 'left'
+        : 'right'
+      : undefined;
 
-  const flipScaleX = isLeft ? -1 : 1;
 
   return (
     <div
@@ -99,7 +72,6 @@ export function PingCharacterArt({
       style={{
         width: size,
         height: size,
-        imageRendering: 'pixelated',
       }}
       aria-hidden="true"
     >
@@ -270,9 +242,6 @@ export function PingCharacterArt({
       {/* Main Original Character Sprite with Directional Horizontal Scale */}
       <motion.div
         className="w-full h-full flex items-end justify-center origin-bottom"
-        style={{
-          transform: `scaleX(${flipScaleX})`,
-        }}
         animate={
           reduced
             ? undefined
@@ -334,14 +303,15 @@ export function PingCharacterArt({
                       : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
         }
       >
-        <img
-          src={frameSrc}
-          alt="Ping, your study buddy"
-          className="h-full w-auto object-contain select-none pointer-events-none drop-shadow-md"
-          style={{
-            imageRendering: 'pixelated',
-          }}
-          draggable={false}
+        <Mascot
+          character={PING_MASCOT}
+          size={size}
+          label="Ping, your study buddy"
+          reaction={reaction}
+          look={look}
+          interactive={false}
+          zoom={1.25}
+          className="drop-shadow-md"
         />
       </motion.div>
     </div>

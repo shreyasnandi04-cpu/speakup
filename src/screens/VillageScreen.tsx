@@ -351,9 +351,9 @@ export function VillageScreen() {
                   {/* Resident standing at the door */}
                   <div className="absolute -bottom-1 -right-3 transition-transform duration-300 group-hover:-translate-y-1">
                     {b.speaker === 'ping' ? (
-                      <PingCharacterArt action="wave" size={46} reduced={reduced} />
+                      <PingCharacterArt action="wave" size={54} reduced={reduced} />
                     ) : (
-                      <CastCharacter id={b.speaker} size={40} mood="idle" />
+                      <CastCharacter id={b.speaker} size={54} mood="idle" />
                     )}
                   </div>
                   {/* Errand marker */}

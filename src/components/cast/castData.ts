@@ -13,6 +13,8 @@ export type CastMember = {
   bio: string;
   /** Text color class for name accents. */
   tone: string;
+  /** page-mascot character drawn for them (public/mascots/<name>-*.webp). */
+  mascot: string;
 };
 
 export const CAST: Record<CastId, CastMember> = {
@@ -24,6 +26,7 @@ export const CAST: Record<CastId, CastMember> = {
     home: 'Food scenes and daily rewards',
     bio: 'Runs the bakery at the foot of the tower. Will not serve you until you order out loud.',
     tone: 'text-primary',
+    mascot: 'bear',
   },
   kiki: {
     id: 'kiki',
@@ -33,15 +36,17 @@ export const CAST: Record<CastId, CastMember> = {
     home: 'Speed round, reflex and timed games',
     bio: 'Delivers words across the village at full sprint. Counts every second, and every combo.',
     tone: 'text-warn',
+    mascot: 'fox',
   },
   tortle: {
     id: 'tortle',
-    name: 'Professor Tortle',
-    species: 'Tortoise librarian',
+    name: 'Professor Hoot',
+    species: 'Owl librarian',
     role: 'Exam keeper',
     home: 'Tests and CEFR band exams',
-    bio: 'Has guarded the tower gates for 300 years. Slow, strict, and secretly proud of you.',
+    bio: 'Has guarded the tower gates for 300 years. Sees every mistake, and is secretly proud of you.',
     tone: 'text-mastery',
+    mascot: 'owl',
   },
   nova: {
     id: 'nova',
@@ -51,6 +56,7 @@ export const CAST: Record<CastId, CastMember> = {
     home: 'Pronunciation Lab and listening games',
     bio: 'Hears every sound you make, one phoneme at a time. Beeps happily at a clean vowel.',
     tone: 'text-info',
+    mascot: 'gearbot',
   },
   rook: {
     id: 'rook',
@@ -60,6 +66,7 @@ export const CAST: Record<CastId, CastMember> = {
     home: 'Weekly league and challenges',
     bio: 'Climbs the league by night. Talks a big game, and gets very quiet when you overtake him.',
     tone: 'text-danger',
+    mascot: 'raccoon',
   },
 };
 
