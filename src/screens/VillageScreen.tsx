@@ -425,7 +425,12 @@ function Visit({ building, onClose, isErrand }: { building: Building; onClose: (
   const taught = useTaughtVocab(targetLang);
   // Warm-up words: what you've been taught, topped up from the course.
   const warmupWords = useMemo(() => {
-    const pool = taught.length >= 4 ? taught : [...taught, ...vocabForLang(targetLang).filter((v) => !taught.includes(v))];
+    // Top up from the START of the course (it is ordered easy → hard), so a
+    // brand-new A1 learner gets "hallo" and "danke", not B-level words.
+    const pool =
+      taught.length >= 4
+        ? taught
+        : [...taught, ...vocabForLang(targetLang).filter((v) => !taught.includes(v)).slice(0, 8)];
     const uniq = new Map<string, VocabItem>();
     for (const v of [...pool].sort(() => 0.5 - Math.random())) if (!uniq.has(v.translation)) uniq.set(v.translation, v);
     return [...uniq.values()].slice(0, 4);

@@ -103,7 +103,10 @@ function normalizeTyped(value: string): string {
 export function Onboarding() {
   const profile = useStore((s) => s.profile);
   const [step, setStep] = useState<Step>('register');
-  const [lang, setLang] = useState(profile.targetLang || 'es');
+  // No language is pre-selected for a new learner: the store's default ('es')
+  // used to be shown as already chosen, so tapping Continue without picking
+  // silently started a Spanish course. Returning learners keep theirs.
+  const [lang, setLang] = useState(profile.onboarded ? profile.targetLang : '');
   const [entryLevel, setEntryLevel] = useState<EntryChoice>(
     // The store defaults entryLevel to 'A1' for everyone, so only a verified
     // placement counts as a prior choice; new learners start at "New".
@@ -401,21 +404,25 @@ export function Onboarding() {
                 subtitle="Pick the course you want to speak. You can add more later."
               >
                 <LanguagePicker value={lang} onChange={setLang} />
-                <p className="mb-2 mt-6 text-micro font-semibold uppercase tracking-widest text-fg-subtle">
-                  Where are you starting?
-                </p>
-                <LevelPicker value={entryLevel} bands={availableBands} onChange={setEntryLevel} />
-                <p className="mt-3 rounded-card bg-elevated/70 px-3.5 py-2.5 text-micro text-fg-muted hairline">
-                  {entryLevel === 'none'
-                    ? `No test needed. Your ${langMeta.name} course starts at the A1 foundation.`
-                    : `Claiming ${entryLevel} starts a short entry exam (12 questions, all four skills). Pass it to begin there; otherwise you start at A1.`}
-                </p>
+                {lang && (
+                  <>
+                    <p className="mb-2 mt-6 text-micro font-semibold uppercase tracking-widest text-fg-subtle">
+                      Where are you starting?
+                    </p>
+                    <LevelPicker value={entryLevel} bands={availableBands} onChange={setEntryLevel} />
+                    <p className="mt-3 rounded-card bg-elevated/70 px-3.5 py-2.5 text-micro text-fg-muted hairline">
+                      {entryLevel === 'none'
+                        ? `No test needed. Your ${langMeta.name} course starts at the A1 foundation.`
+                        : `Claiming ${entryLevel} starts a short entry exam (12 questions, all four skills). Pass it to begin there; otherwise you start at A1.`}
+                    </p>
+                  </>
+                )}
                 <div className="mt-6 flex gap-3">
                   <Button variant="ghost" onClick={() => setStep('register')}>
                     Back
                   </Button>
-                  <Button block onClick={() => setStep('goal')} icon={<ArrowRightIcon size={18} />}>
-                    Continue with {langMeta.name}
+                  <Button block disabled={!lang} onClick={() => setStep('goal')} icon={<ArrowRightIcon size={18} />}>
+                    {lang ? `Continue with ${langMeta.name}` : 'Choose a language to continue'}
                   </Button>
                 </div>
               </Panel>
