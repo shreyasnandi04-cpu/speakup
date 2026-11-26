@@ -28,6 +28,7 @@ import { SpeedRound } from '../games/SpeedRound';
 import { TypeIt } from '../games/TypeIt';
 import { WordMatch } from '../games/WordMatch';
 import { cn } from '../lib/cn';
+import { notify } from '../lib/notify';
 import { useDueCount, usePacing, useStore, useTaughtVocab } from '../store';
 import { MemoryGrid } from '../games/MemoryGrid';
 import { SceneSwitch } from '../games/SceneSwitch';
@@ -493,7 +494,10 @@ function MissionsStrip() {
                 {q.completed ? (
                   <button
                     type="button"
-                    onClick={() => completeQuest(q.id)}
+                    onClick={() => {
+                      completeQuest(q.id);
+                      notify.success(`+${q.reward} gems`, { description: q.text });
+                    }}
                     className="cursor-pointer rounded-pill bg-mastery px-2.5 py-0.5 text-micro font-bold text-bg"
                   >
                     Claim

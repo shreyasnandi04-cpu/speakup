@@ -10,6 +10,7 @@ import { duration, ease } from '../design/motion';
 import { logInWithStudentId, normalizeStudentId, STUDENT_ID_PATTERN } from '../lib/cloud';
 import { cn } from '../lib/cn';
 import { cloudConfigured } from '../lib/supabase';
+import { notify } from '../lib/notify';
 import { useStore } from '../store';
 
 const FIELD_CLS =
@@ -54,7 +55,10 @@ export function LoginScreen() {
     setBusy(true);
     try {
       const me = await logInWithStudentId(id, password);
-      if (me) setProfile({ name: me.name, studentId: me.student_id });
+      if (me) {
+        setProfile({ name: me.name, studentId: me.student_id });
+        notify.success(`Welcome back, ${me.name.split(' ')[0]}`);
+      }
       navigate(profile.onboarded ? '/app' : '/onboarding');
     } catch (err) {
       setError((err as Error).message);

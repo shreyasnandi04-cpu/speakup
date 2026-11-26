@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { useEscape } from '../lib/useEscape';
+import { notify } from '../lib/notify';
 import { useState } from 'react';
 import { LANGUAGES } from '../engine/content';
 import { clearClips } from '../lib/portfolio';
@@ -40,6 +41,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   const handleSave = () => {
     setProfile({ name: tempName.trim(), dailyGoalMin: tempGoal, nativeLang: tempNativeLang });
+    notify.success('Settings saved');
     onClose();
   };
 
@@ -85,6 +87,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     ) {
       await clearClips().catch(() => {});
       setVoiceDeleted(true);
+      notify.success('Voice recordings deleted', { description: 'They were only ever stored on this device.' });
     }
   };
 

@@ -19,6 +19,7 @@ import {
 } from '../lib/cloud';
 import { cn } from '../lib/cn';
 import { cloudConfigured } from '../lib/supabase';
+import { notify } from '../lib/notify';
 import { useStore } from '../store';
 
 const FIELD_CLS =
@@ -81,6 +82,7 @@ function ActivateId() {
     setBusy(true);
     try {
       await activateStudentId(profile.studentId, profile.name || 'Student', password);
+      notify.success('Your Student ID is online', { description: 'Log in with it and your password on any device.' });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -247,7 +249,9 @@ function JoinCard({ onJoined }: { onJoined: (id: string) => void }) {
     setError('');
     setBusy(true);
     try {
-      onJoined(await joinClassroom(code));
+      const id = await joinClassroom(code);
+      notify.success('You joined the class', { description: 'Live lectures will show up here.' });
+      onJoined(id);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -291,7 +295,9 @@ function CreateCard({ defaultLang, onCreated }: { defaultLang: string; onCreated
     setError('');
     setBusy(true);
     try {
-      onCreated(await createClassroom(name, language));
+      const id = await createClassroom(name, language);
+      notify.success(`“${name.trim()}” is ready`, { description: 'Share the class code so friends can join.' });
+      onCreated(id);
     } catch (err) {
       setError((err as Error).message);
     } finally {

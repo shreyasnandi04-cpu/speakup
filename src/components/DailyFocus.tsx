@@ -13,6 +13,7 @@ import {
   SparkIcon,
 } from './ui/Icons';
 import { riseIn, staticVariants } from '../design/motion';
+import { notify } from '../lib/notify';
 import { cn } from '../lib/cn';
 import { useDueCount, usePacing, useLiveStreak, useStore } from '../store';
 
@@ -149,7 +150,10 @@ export function DailyFocus() {
                   </div>
                   {quest.completed && (
                     <button
-                      onClick={() => completeQuest(quest.id)}
+                      onClick={() => {
+                        completeQuest(quest.id);
+                        notify.success(`+${quest.reward} gems`, { description: quest.text });
+                      }}
                       className="shrink-0 cursor-pointer text-micro font-semibold text-primary transition-colors hover:text-primary-hover"
                     >
                       Claim

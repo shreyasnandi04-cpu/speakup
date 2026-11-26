@@ -18,6 +18,7 @@ import { PathScreen } from './screens/PathScreen';
 const LessonScreen = lazy(() => import('./screens/LessonScreen').then((m) => ({ default: m.LessonScreen })));
 const TestsScreen = lazy(() => import('./screens/TestsScreen').then((m) => ({ default: m.TestsScreen })));
 const BandExamScreen = lazy(() => import('./screens/BandExamScreen').then((m) => ({ default: m.BandExamScreen })));
+import { GooeyToaster } from 'goey-toast';
 import { useStore } from './store';
 
 // Import Public Marketing Screens
@@ -46,6 +47,7 @@ function depthOf(pathname: string): number {
 export default function App() {
   const location = useLocation();
   const onboarded = useStore((s) => s.profile.onboarded);
+  const theme = useStore((s) => s.theme);
   const reduced = useReducedMotion();
 
   const prevDepth = useRef(0);
@@ -68,6 +70,8 @@ export default function App() {
     // Screens are code-split: the first load ships the shell and the path, and
     // each other screen downloads the first time it is opened.
     <Suspense fallback={<RouteFallback />}>
+    {/* One toaster for the whole app; screens notify through lib/notify. */}
+    <GooeyToaster position="top-center" theme={theme} closeOnEscape swipeToDismiss maxQueue={3} />
     <Routes>
       {/* Public Marketing Routes */}
       <Route path="/" element={<Navigate to={onboarded ? '/app' : '/welcome'} replace />} />

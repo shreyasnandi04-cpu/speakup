@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -28,6 +28,7 @@ import {
 } from '../lib/cloud';
 import { cn } from '../lib/cn';
 import { cloudConfigured } from '../lib/supabase';
+import { notify } from '../lib/notify';
 
 const FIELD_CLS =
   'w-full rounded-card bg-surface px-4 py-3 text-body text-fg outline-none hairline transition-colors placeholder:text-fg-subtle focus-visible:border-primary';
@@ -80,6 +81,30 @@ export function ClassroomScreen() {
 
   const isTeacher = !!room && !!me && room.owner === me.id;
   const live = lectures.find((l) => l.live);
+
+  /*
+    When a lecture goes live while a student has the class open, tell them
+    with a toast that can join straight away. The first load doesn't count:
+    a lecture that was already live is shown by the banner.
+  */
+  const seenLive = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!room || !me) return;
+    const liveId = live?.id ?? null;
+    if (seenLive.current === undefined) {
+      seenLive.current = liveId;
+      return;
+    }
+    if (liveId && liveId !== seenLive.current && !isTeacher) {
+      const url = jitsiUrl(room.jitsi_room, `${me.name} (${me.student_id})`);
+      notify.info('Your lecture is live', {
+        description: live!.title,
+        duration: 15000,
+        action: { label: 'Join now', onClick: () => window.open(url, '_blank', 'noopener') },
+      });
+    }
+    seenLive.current = liveId;
+  }, [live, room, me, isTeacher]);
   const now = Date.now();
   const upcoming = useMemo(
     () => lectures.filter((l) => !l.live && !l.ended_at && new Date(l.starts_at).getTime() > now - 2 * 3600_000),
@@ -176,7 +201,15 @@ export function ClassroomScreen() {
                   Join lecture
                 </Button>
                 {isTeacher && (
-                  <Button size="lg" variant="danger" onClick={() => void setLectureLive(live.id, false).then(loadLectures)}>
+                  <Button
+                    size="lg"
+                    variant="danger"
+                    onClick={() =>
+                      void setLectureLive(live.id, false)
+                        .then(loadLectures)
+                        .then(() => notify.info('Lecture ended', { description: live.title }))
+                    }
+                  >
                     End lecture
                   </Button>
                 )}
@@ -312,6 +345,7 @@ function JoinCode({ code }: { code: string }) {
         onClick={() =>
           void navigator.clipboard?.writeText(code).then(() => {
             setCopied(true);
+            notify.success('Class code copied', { description: `${code} — send it to your friends.` });
             window.setTimeout(() => setCopied(false), 1600);
           })
         }

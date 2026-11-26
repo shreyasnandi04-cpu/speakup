@@ -159,6 +159,7 @@ export function TowerScene({
         cy={iso(FOOT / 2, FOOT / 2, 0)[1] + 5}
         rx={W * 0.32}
         ry={7}
+        initial={{ rx: W * 0.32 }}
         fill="rgb(0 0 0)"
         fillOpacity={0.18}
         animate={reduced ? undefined : { opacity: [0.12, 0.22, 0.12], rx: [W * 0.3, W * 0.34, W * 0.3] }}
@@ -359,6 +360,7 @@ export function TowerScene({
                 cy={labelY + 1}
                 rx={S * 0.9}
                 ry={S * 0.42}
+                initial={{ rx: S * 0.9 }}
                 fill="none"
                 stroke="rgb(var(--primary))"
                 strokeWidth={1.2}

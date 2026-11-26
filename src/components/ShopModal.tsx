@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEscape } from '../lib/useEscape';
-import { useState, type ReactNode } from 'react';
+import { notify } from '../lib/notify';
+import type { ReactNode } from 'react';
 import { useStore } from '../store';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
@@ -63,7 +64,6 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
   const gems = useStore((s) => s.gems);
   const inventory = useStore((s) => s.inventory);
   const buyItem = useStore((s) => s.buyItem);
-  const [notice, setNotice] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -74,14 +74,14 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
       const ok = buyItem(item.id, item.price);
       if (ok) {
         playSuccess();
-        setNotice(`${item.title} added to your inventory.`);
+        notify.success(`${item.title} unlocked`, { description: `${item.price} gems spent. It's in your inventory.` });
       } else {
         playFailure();
-        setNotice('That item is no longer available.');
+        notify.error('That item isn’t available any more.');
       }
     } else {
       playFailure();
-      setNotice('You need more gems for that item.');
+      notify.warning(`You need ${item.price - gems} more gems`, { description: 'Correct answers in drills and speaking practice earn gems.' });
     }
   };
 
@@ -163,7 +163,7 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
 
           <div className="border-t border-line bg-elevated/40 p-5 text-center">
             <p className="text-micro text-fg-subtle">
-              {notice ?? 'Every correct answer in drills and speech practice awards gems.'}
+              Every correct answer in drills and speech practice awards gems.
             </p>
           </div>
         </Card>

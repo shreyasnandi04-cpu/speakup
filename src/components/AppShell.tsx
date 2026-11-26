@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { spring } from '../design/motion';
 import { LANGUAGES, languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
+import { notify } from '../lib/notify';
 import { useHearts, useLiveStreak, useStore } from '../store';
 import { LogoMark } from './ui/Logo';
 import { SettingsModal } from './SettingsModal';
@@ -79,6 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const handleLanguageChange = (next: string) => {
     startLanguage(next);
+    notify.info(`Now learning ${languageByCode(next).name}`, { description: 'Progress in your other languages is kept.' });
     // Switching language — even mid-lesson or mid-test — should land on the new
     // language's path, not a stale /app/lesson|test route for the old one.
     navigate('/app');
