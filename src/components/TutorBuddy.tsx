@@ -12,11 +12,8 @@ import { useStore } from '../store';
 import { CloseIcon, SparkIcon, SpeakerIcon } from './ui/Icons';
 import { PingCharacterArt, type BuddyAction } from './PingCharacterArt';
 
-type WorkMode = 'idle' | 'working' | 'burrowing' | 'sleeping';
+type WorkMode = 'idle' | 'sleeping';
 
-const WORK_CORNER = 10;
-const BURROW_CORNER = 88;
-const WALK_DURATION = 10.5;
 
 const PING_DIALOGUES: Partial<Record<BuddyAction, string[]>> = {
   idle: [
@@ -35,9 +32,9 @@ const PING_DIALOGUES: Partial<Record<BuddyAction, string[]>> = {
 };
 
 /**
- * Ping — Clash of Clans inspired Miner AI assistant and study buddy.
- * Roams the bottom of the world, mines materials for your tower, burrows underground to sleep,
- * and coaches you with study tips, explanations, and encouragement.
+ * Ping — the study buddy in the corner (rule-based, no AI; see engine/tutor.ts).
+ * Sits in his dock, waves now and then, celebrates real wins, dozes off after a
+ * quiet minute, and coaches you in a chat with tips, explanations and phrases.
  */
 /*
   Human pacing for Ping's replies. A person reads your message, thinks for a
@@ -107,7 +104,6 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
   const [thinking, setThinking] = useState(false);
   const [speakingState, setSpeakingState] = useState(false);
   const [celebration, setCelebration] = useState<{ title: string; detail: string } | null>(null);
-  const [wakingBurst, setWakingBurst] = useState(false);
 
   const seedRef = useRef(1);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -127,9 +123,7 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
 
   const routeAction: BuddyAction = entryMode
     ? 'wave'
-    : buildRoute
-      ? 'build'
-      : pathname.includes('/call') || pathname.includes('/lab')
+    : pathname.includes('/call') || pathname.includes('/lab')
         ? 'listen'
         : pathname.includes('/play') || pathname.includes('/lesson') || pathname.includes('/test')
           ? 'read'
@@ -162,44 +156,12 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     speechTimer.current = window.setTimeout(() => setAmbientSpeech(null), 4000);
   };
 
-  // Clash of Clans Miner work & sleeping routine:
-  // 1. Mines gold at worksite
-  // 2. Burrows underground into sleep burrow
-  const startWorkCycle = useCallback(() => {
+  // After a quiet minute Ping dozes off where he is; a click wakes him.
+  const fallAsleep = useCallback(() => {
     if (open || reduced || workMode !== 'idle') return;
-
     setHint(false);
-    setWorkMode('working');
-    setWalking(true);
-    setFacing(WORK_CORNER < roamPositionRef.current ? 'left' : 'right');
-    roamPositionRef.current = WORK_CORNER;
-    setRoamPosition(WORK_CORNER);
-    setAction('mine');
-    triggerSpeech('mine');
-
-    window.clearTimeout(workTimer.current);
-    workTimer.current = window.setTimeout(() => {
-      setWalking(false);
-      setAction('mine');
-      triggerSpeech('mine');
-
-      // After mining for 10 seconds, burrow to sleep burrow
-      workTimer.current = window.setTimeout(() => {
-        setWorkMode('burrowing');
-        setWalking(true);
-        setFacing('right');
-        roamPositionRef.current = BURROW_CORNER;
-        setRoamPosition(BURROW_CORNER);
-        setAction('burrow');
-
-        workTimer.current = window.setTimeout(() => {
-          setWalking(false);
-          setWorkMode('sleeping');
-          setAction('sleep');
-          triggerSpeech('sleep');
-        }, 1800);
-      }, 10000);
-    }, WALK_DURATION * 1000);
+    setWorkMode('sleeping');
+    setAction('sleep');
   }, [open, reduced, workMode]);
 
   useEffect(() => {
@@ -224,13 +186,11 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     let alive = true;
     const beat = () => {
       if (!alive) return;
-      const roll = seedRef.current++ % 3;
-      const nextAction = roll === 0 ? 'wave' : roll === 1 ? 'celebrate' : 'idle';
-      setAction(nextAction);
-      triggerSpeech(nextAction);
+      // A friendly wave now and then; celebrations are saved for real wins.
+      setAction('wave');
       window.setTimeout(() => alive && setAction('idle'), 1800);
     };
-    const id = window.setInterval(beat, 6500);
+    const id = window.setInterval(beat, 14000);
     const hintId = window.setInterval(() => {
       if (!alive) return;
       setHint(true);
@@ -243,12 +203,11 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     };
   }, [open, reduced, workMode]);
 
-  // After 35 seconds of inactivity, Miner leaves for work & sleep routine
   useEffect(() => {
     if (open || reduced || workMode !== 'idle') return;
-    const id = window.setTimeout(startWorkCycle, 35000);
+    const id = window.setTimeout(fallAsleep, 60000);
     return () => window.clearTimeout(id);
-  }, [open, reduced, workMode, startWorkCycle]);
+  }, [open, reduced, workMode, fallAsleep]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -266,47 +225,6 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     },
     [],
   );
-
-  // Autonomous ground roaming across foundation waypoints
-  useEffect(() => {
-    if (open || reduced || workMode !== 'idle') {
-      setWalking(false);
-      window.clearTimeout(walkResetTimer.current);
-      return;
-    }
-
-    let alive = true;
-    let pointIndex = 0;
-    const waypoints = buildRoute ? [90, 94, 92] : [16, 36, 56, 76, 86];
-    const moveToNextWaypoint = () => {
-      if (!alive) return;
-
-      setWalking(true);
-      const nextPosition = waypoints[pointIndex % waypoints.length];
-      setFacing(nextPosition < roamPositionRef.current ? 'left' : 'right');
-      roamPositionRef.current = nextPosition;
-      setRoamPosition(nextPosition);
-      triggerSpeech('walk');
-      pointIndex += 1;
-      window.clearTimeout(walkResetTimer.current);
-      walkResetTimer.current = window.setTimeout(() => {
-        if (alive) {
-          setWalking(false);
-          setAction('idle');
-        }
-      }, WALK_DURATION * 1000);
-    };
-
-    const firstMove = window.setTimeout(moveToNextWaypoint, 1400);
-    const loop = window.setInterval(moveToNextWaypoint, 16000);
-
-    return () => {
-      alive = false;
-      window.clearTimeout(firstMove);
-      window.clearInterval(loop);
-      window.clearTimeout(walkResetTimer.current);
-    };
-  }, [buildRoute, open, reduced, workMode]);
 
   const congratulate = (title: string, detail: string, nextAction: BuddyAction) => {
     setCelebration({ title, detail });
@@ -336,7 +254,7 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     previousBuilt.current = tower.built;
 
     if (built) {
-      congratulate(`Floor ${tower.built} built`, 'You completed the work. Ping is raising the next level.', 'build');
+      congratulate(`Floor ${tower.built} built`, 'You completed the work. Ping is raising the next level.', 'celebrate');
     } else if (completedTask) {
       congratulate('Task complete', 'That answer moved your mastery forward.', 'celebrate');
     }
@@ -358,8 +276,6 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
   const wakeFromRoutine = () => {
     if (workMode === 'idle') return;
     window.clearTimeout(workTimer.current);
-    setWakingBurst(true);
-    window.setTimeout(() => setWakingBurst(false), 900);
     setWorkMode('idle');
     setWalking(false);
     setAction('wave');
@@ -378,7 +294,7 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
     playClick();
     setHint(false);
     pauseAtCurrentPosition();
-    const wakingFromBurrow = workMode === 'sleeping' || workMode === 'burrowing';
+    const wakingFromBurrow = workMode === 'sleeping';
     wakeFromRoutine();
     setFacing('left');
     triggerSpeech('wave');
@@ -392,7 +308,7 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
       replyTimer.current = window.setTimeout(() => {
         setListening(false);
         setThinking(false);
-        deliver({ from: 'tutor', text: 'I am awake! Ready to mine more words and build our tower. What should we practice?' });
+        deliver({ from: 'tutor', text: 'Oh! I was having a little nap. I\'m awake now. What shall we practise?' });
       }, listenBeat);
     } else if (messages.length === 0) {
       replyTimer.current = window.setTimeout(
@@ -500,7 +416,6 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
       ];
 
   const sleeping = workMode === 'sleeping';
-  const burrowVisible = workMode === 'burrowing' || sleeping;
 
   return (
     <>
@@ -566,39 +481,16 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
             )}
           </AnimatePresence>
 
-          {/* Clash of Clans Sleeping Burrow (Underground Mine Burrow) */}
-          <AnimatePresence>
-            {burrowVisible && (
-              <motion.button
-                type="button"
-                onClick={openChat}
-                aria-label={sleeping ? 'Wake Ping from his miner burrow' : 'Open Ping miner burrow'}
-                style={{ x: '-50%' }}
-              className="pointer-events-auto absolute bottom-3 left-1/2 cursor-pointer border-0 bg-transparent p-0"
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.88 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.94 }}
-              >
-                <MinerBurrow sleeping={sleeping} reduced={!!reduced} />
-              </motion.button>
-            )}
-          </AnimatePresence>
-
-          {/* Waking Dirt Burst Effect */}
-          {wakingBurst && (
-            <motion.div
-              style={{ x: '-50%' }}
-              className="pointer-events-none absolute bottom-7 left-1/2 z-40"
-              initial={{ opacity: 1, scale: 0.6 }}
-              animate={{ opacity: 0, scale: 1.8, y: -20 }}
-              transition={{ duration: 0.8, ease: 'easeOut' }}
+          {/* Dozing: a soft "Zzz" drifting up while he naps */}
+          {sleeping && !reduced && (
+            <motion.span
+              aria-hidden
+              className="pointer-events-none absolute -top-2 left-1 font-display text-label font-bold text-primary"
+              animate={{ opacity: [0, 1, 0], y: [6, -6, -16], x: [0, -3, -6] }}
+              transition={{ duration: 2.6, repeat: Infinity, ease: 'easeOut' }}
             >
-              <div className="flex gap-1 justify-center">
-                <span className="h-3 w-3 rounded-full bg-line-strong" />
-                <span className="h-4 w-4 rounded-full bg-line" />
-                <span className="h-2.5 w-2.5 rounded-full bg-overlay/55" />
-              </div>
-            </motion.div>
+              Zzz
+            </motion.span>
           )}
 
           {/* Main Interactive Character Button */}
@@ -606,24 +498,15 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
           onClick={open ? closeChat : openChat}
           onHoverStart={() => !open && !sleeping && setAction('wave')}
           onHoverEnd={() => !open && !sleeping && setAction('idle')}
-          aria-label={sleeping ? 'Wake Ping from his miner burrow' : open ? 'Close study buddy' : 'Open Ping, your study buddy'}
+          aria-label={sleeping ? 'Wake Ping up' : open ? 'Close study buddy' : 'Open Ping, your study buddy'}
           style={{ x: '-50%', left: '50%' }}
           className="pointer-events-auto absolute bottom-1 grid h-[76px] w-[72px] place-items-center cursor-pointer"
           whileHover={reduced ? undefined : { scale: 1.08, y: -3 }}
           whileTap={reduced ? undefined : { scale: 0.94 }}
         >
-          {/* Ground Contact Shadow */}
-          <motion.span
-            aria-hidden="true"
-            style={{ x: '-50%' }}
-              className="pointer-events-none absolute bottom-1 left-1/2 h-2 w-16 rounded-[3px] bg-overlay/35"
-            animate={reduced ? undefined : { scaleX: [0.92, 1.06, 0.92], opacity: [0.28, 0.38, 0.28] }}
-            transition={reduced ? undefined : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-          />
-
-          {!sleeping && (
+          {(
             <PingCharacterArt
-              action={open ? (listening ? 'listen' : thinking ? 'thinking' : action) : action}
+              action={sleeping ? 'sleep' : open ? (listening ? 'listen' : thinking ? 'thinking' : action) : action}
               reduced={!!reduced}
               size={72}
               boosted={enhancedCelebrations || builderKit}
@@ -881,56 +764,3 @@ export function TutorBuddy({ onboarding = false }: { onboarding?: boolean }) {
   );
 }
 
-function MinerBurrow({ sleeping, reduced }: { sleeping: boolean; reduced: boolean }) {
-  return (
-    <div className="relative h-[80px] w-[104px]" aria-hidden="true">
-      {/* Ground Dirt Shadow */}
-      <span className="absolute bottom-0 left-1/2 h-2 w-[90px] -translate-x-1/2 rounded-full bg-overlay/40" />
-
-      {/* Underground Burrow Pit SVG */}
-      <svg
-        viewBox="0 0 48 36"
-        className="absolute bottom-0 left-1/2 h-[72px] w-[96px] -translate-x-1/2"
-        style={{ imageRendering: 'pixelated' }}
-      >
-        {/* Dirt Mound Contour */}
-        <path d="M 4 32 Q 12 14 24 14 Q 36 14 44 32 Z" fill="rgb(var(--line-strong))" />
-        <path d="M 7 32 Q 14 18 24 18 Q 34 18 41 32 Z" fill="rgb(var(--surface))" />
-
-        {/* Underground Burrow Entrance Cave */}
-        <ellipse cx="24" cy="28" rx="12" ry="7" fill="rgb(var(--overlay))" />
-
-        {/* Wooden Mine Support Beams */}
-        <rect x="14" y="16" width="3" height="15" rx="0.5" fill="rgb(var(--line-strong))" />
-        <rect x="31" y="16" width="3" height="15" rx="0.5" fill="rgb(var(--line-strong))" />
-        <rect x="13" y="15" width="22" height="3" rx="0.5" fill="rgb(var(--line))" />
-
-        {/* Wooden Ladder going down into burrow */}
-        <line x1="22" y1="22" x2="22" y2="34" stroke="rgb(var(--line-strong))" strokeWidth="1.5" />
-        <line x1="26" y1="22" x2="26" y2="34" stroke="rgb(var(--line-strong))" strokeWidth="1.5" />
-        <line x1="21" y1="25" x2="27" y2="25" stroke="rgb(var(--primary))" strokeWidth="1" />
-        <line x1="21" y1="29" x2="27" y2="29" stroke="rgb(var(--primary))" strokeWidth="1" />
-
-        {/* Miner's Shovel in the Dirt */}
-        <line x1="38" y1="12" x2="42" y2="30" stroke="rgb(var(--fg-subtle))" strokeWidth="1.5" strokeLinecap="round" />
-        <rect x="37" y="10" width="3" height="3" rx="0.5" fill="rgb(var(--line-strong))" />
-        <path d="M 40 26 L 44 28 L 43 32 L 39 30 Z" fill="rgb(var(--fg-muted))" />
-
-        {/* Glowing Miner's Lantern */}
-        <rect x="8" y="20" width="4" height="6" rx="1" fill="rgb(var(--primary))" />
-        <circle cx="10" cy="23" r="1.5" fill="rgb(var(--warn))" />
-      </svg>
-
-      {/* Floating Zzz sleeping letters */}
-      {sleeping && (
-        <motion.div
-          className="absolute -top-3 left-1 font-mono text-sm font-bold text-primary drop-shadow-sm"
-          animate={reduced ? undefined : { opacity: [0.3, 1, 0.3], y: [4, -4, -14], x: [0, -3, -6] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeOut' }}
-        >
-          Zzz...
-        </motion.div>
-      )}
-    </div>
-  );
-}

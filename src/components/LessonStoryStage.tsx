@@ -3,6 +3,7 @@ import { duration, ease } from '../design/motion';
 import type { LessonStep } from '../engine/lesson';
 import { guideLineForStep, type LessonScene } from '../engine/story';
 import { cn } from '../lib/cn';
+import { Mascot } from './mascot/Mascot';
 import { PingCharacterArt, type BuddyAction } from './PingCharacterArt';
 import { Badge } from './ui/Badge';
 import { SparkIcon } from './ui/Icons';
@@ -533,30 +534,38 @@ function TinyPerson({
   );
 }
 
+/** Who you talk to in each scene, drawn with page-mascot characters (MIT, see mascot/Mascot.tsx). */
+const PARTNER_MASCOT: Record<string, string> = {
+  market: 'afro',
+  street: 'cap',
+  campus: 'glasses',
+  cafe: 'chef',
+  station: 'bald',
+  home: 'granny',
+  clinic: 'nurse',
+  office: 'hijabi',
+  festival: 'skater',
+  library: 'grandpa',
+};
+
 function PartnerSprite({ scene, reduced }: { scene: LessonScene; reduced: boolean }) {
   return (
     <motion.div
-      className="absolute bottom-10 right-8 flex flex-col items-center gap-1"
+      className="absolute bottom-8 right-5 flex flex-col items-center gap-1 sm:right-8"
       initial={reduced ? false : { opacity: 0, x: 14, y: 6 }}
       animate={reduced ? { opacity: 1 } : { opacity: 1, x: 0, y: [0, -3, 0] }}
       transition={reduced ? undefined : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
     >
-      <div className="relative h-[86px] w-[58px]" style={{ imageRendering: 'pixelated' }} aria-hidden="true">
-        <motion.span
-          style={{ x: '-50%' }}
-              className="absolute bottom-0 left-1/2 h-2.5 w-14 rounded-full bg-overlay/22"
-          animate={reduced ? undefined : { scaleX: [0.92, 1.04, 0.92], opacity: [0.2, 0.3, 0.2] }}
-          transition={reduced ? undefined : { duration: 2.9, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <span className="absolute left-[19px] top-0 h-7 w-7 rounded-sm bg-warn/80 hairline" />
-        <span className="absolute left-[13px] top-[25px] h-11 w-9 rounded-sm bg-info/70 hairline" />
-        <span className="absolute left-[8px] top-[32px] h-7 w-2.5 bg-info/60" />
-        <span className="absolute right-[8px] top-[32px] h-7 w-2.5 bg-info/60" />
-        <span className="absolute left-[15px] bottom-0 h-6 w-2.5 bg-line-strong/60" />
-        <span className="absolute right-[15px] bottom-0 h-6 w-2.5 bg-line-strong/60" />
-        {scene.id === 'market' && <span className="absolute left-[9px] top-[20px] h-2 w-10 bg-primary/80" />}
-        {scene.id === 'campus' && <span className="absolute left-[6px] top-[64px] h-3 w-12 bg-primary/50" />}
-      </div>
+      {/* Looks across at Ping, as in a real conversation. */}
+      <Mascot
+        character={PARTNER_MASCOT[scene.id] ?? 'cap'}
+        size={96}
+        zoom={1.25}
+        look="left"
+        interactive={false}
+        label={scene.partner}
+        className="drop-shadow-md"
+      />
       <span className="max-w-[120px] rounded-pill bg-surface/90 px-2.5 py-1 text-center text-micro font-semibold text-fg hairline backdrop-blur-sm">
         {scene.partner}
       </span>
