@@ -21,6 +21,7 @@ const TestsScreen = lazy(() => import('./screens/TestsScreen').then((m) => ({ de
 const BandExamScreen = lazy(() => import('./screens/BandExamScreen').then((m) => ({ default: m.BandExamScreen })));
 import { GooeyToaster } from 'goey-toast';
 import { useStore } from './store';
+import { cloudConfigured } from './lib/supabase';
 
 // Import Public Marketing Screens
 const LanguagesCatalog = lazy(() => import('./screens/marketing/LanguagesCatalog').then((m) => ({ default: m.LanguagesCatalog })));
@@ -129,8 +130,8 @@ export default function App() {
                       <Route path="/lab" element={<PronunciationLab />} />
                       <Route path="/build" element={<BuildScreen />} />
                       <Route path="/profile" element={<ProfileScreen />} />
-                      <Route path="/classes" element={<ClassroomsScreen />} />
-                      <Route path="/classes/:id" element={<ClassroomScreen />} />
+                      <Route path="/classes" element={cloudConfigured ? <ClassroomsScreen /> : <Navigate to="/app" replace />} />
+                      <Route path="/classes/:id" element={cloudConfigured ? <ClassroomScreen /> : <Navigate to="/app" replace />} />
                       <Route path="*" element={<Navigate to="/app" replace />} />
                     </Routes>
                     </Suspense>

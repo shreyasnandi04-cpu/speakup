@@ -1,6 +1,7 @@
 import { languageByCode, vocabForLang, type VocabItem } from './content';
 import { detectCorrections } from './conversation';
 import { knowledgeById, matchKnowledge, type KnowledgeEntry } from './knowledge';
+import { cloudConfigured } from '../lib/supabase';
 
 /**
  * Ping — the little study buddy.
@@ -25,7 +26,10 @@ export type TutorTurn = {
 const chipFor = (e: KnowledgeEntry) => ({ label: e.topic, q: e.ask[0] });
 
 function fromKnowledge(e: KnowledgeEntry): TutorTurn {
-  const next = (e.next ?? []).map(knowledgeById).filter((x): x is KnowledgeEntry => !!x).slice(0, 3);
+  const next = (e.next ?? [])
+    .map(knowledgeById)
+    .filter((x): x is KnowledgeEntry => !!x && (!x.cloud || cloudConfigured))
+    .slice(0, 3);
   return { from: 'tutor', text: e.answer, example: e.example, suggestions: next.length ? next.map(chipFor) : undefined };
 }
 
@@ -154,7 +158,7 @@ export function tutorReply(input: string, lang: string, seed: number): TutorTurn
   }
 
   // The answer bank: grammar, phrases, sounds and how the app works.
-  const matches = matchKnowledge(input, lang);
+  const matches = matchKnowledge(input, lang).filter((m) => !m.entry.cloud || cloudConfigured);
   if (matches[0] && matches[0].score >= CONFIDENT) return fromKnowledge(matches[0].entry);
 
   if (/(how (does|do)\b.*\bwork|how it works|register|sign up|student id)/.test(q))

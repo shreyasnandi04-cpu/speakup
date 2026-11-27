@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { spring } from '../design/motion';
 import { LANGUAGES, languageByCode } from '../engine/content';
 import { cn } from '../lib/cn';
+import { cloudConfigured } from '../lib/supabase';
 import { notify } from '../lib/notify';
 import { useHearts, useLiveStreak, useStore } from '../store';
 import { LogoMark } from './ui/Logo';
@@ -58,6 +59,9 @@ const NAV: NavItem[] = [
   { to: '/app/classes', label: 'Classes', Icon: UsersIcon },
   { to: '/app/build', label: 'Tower', Icon: BuildingIcon },
 ];
+
+/** Classes need the Supabase project; until it is connected the tab stays hidden. */
+const VISIBLE_NAV = NAV.filter((item) => item.to !== '/app/classes' || cloudConfigured);
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -117,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto py-6 [scrollbar-width:none] lg:flex [@media(max-height:760px)]:py-4">
           <Brand />
           <nav aria-label="Main" className="mt-10 flex flex-col gap-1 [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:gap-0.5">
-            {NAV.map((item) => (
+            {VISIBLE_NAV.map((item) => (
               <SideLink key={item.to} item={item} active={isActive(pathname, item.to)} />
             ))}
           </nav>
@@ -247,7 +251,7 @@ function BottomNav({ pathname }: { pathname: string }) {
       )}
     >
       <ul className="mx-auto flex max-w-lg items-stretch justify-between px-2">
-        {NAV.map((item) => {
+        {VISIBLE_NAV.map((item) => {
           const active = isActive(pathname, item.to);
           const { Icon } = item;
           return (

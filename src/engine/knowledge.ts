@@ -24,6 +24,8 @@ export type KnowledgeEntry = {
   next?: string[];
   /** Characters that point here when they appear in the question (before folding). */
   chars?: string[];
+  /** Only answer when the classroom server is connected. */
+  cloud?: boolean;
 };
 
 export const KNOWLEDGE: KnowledgeEntry[] = [
@@ -595,6 +597,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     id: 'app.classes',
     topic: 'Classes',
     lang: 'any',
+    cloud: true,
     ask: ['class', 'classes', 'classroom', 'join a class', 'lecture', 'teacher', 'class code'],
     answer:
       'Open Classes to join with a 6-character code, or start your own class and share its code. When the teacher goes live, everyone sees a Join button that opens the lecture in a new tab. You log in with your Student ID and password.',
@@ -606,8 +609,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     lang: 'any',
     ask: ['student id', 'my id', 'login', 'log in', 'password', 'other device'],
     answer:
-      'Your Student ID (like SU-2026-8F2A91) is on your Profile card. Put it online once in Classes by choosing a password. After that, your ID and password log you in on any device.',
-    next: ['app.classes'],
+      'Your Student ID (like SU-2026-8F2A91) is on the orange card on your Profile, and in Settings you can copy it. It keeps your progress together on this device.',
   },
   {
     id: 'app.village',
